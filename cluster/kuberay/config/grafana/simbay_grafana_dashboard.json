@@ -1,0 +1,815 @@
+{
+  "title": "PySimbay Particle Filter",
+  "uid": "pysimbayParticleFilter",
+  "version": 1,
+  "schemaVersion": 27,
+  "style": "dark",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "5s",
+  "tags": [
+    "pysimbay"
+  ],
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "selected": false,
+          "text": "Prometheus",
+          "value": "prometheus"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Data source",
+        "multi": false,
+        "name": "datasource",
+        "options": [],
+        "query": "prometheus",
+        "refresh": 1,
+        "regex": "",
+        "type": "datasource"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": "${datasource}",
+        "definition": "label_values(pysimbay_step_index, backend)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Backend",
+        "multi": true,
+        "name": "backend",
+        "options": [],
+        "query": "label_values(pysimbay_step_index, backend)",
+        "refresh": 1,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": "${datasource}",
+        "definition": "label_values(pysimbay_step_index, num_shards)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Shards",
+        "multi": true,
+        "name": "num_shards",
+        "options": [],
+        "query": "label_values(pysimbay_step_index, num_shards)",
+        "refresh": 1,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "title": "Run State",
+      "type": "row",
+      "panels": []
+    },
+    {
+      "datasource": "${datasource}",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "7.5.17",
+      "targets": [
+        {
+          "expr": "pysimbay_step_index{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "{{backend}} / {{num_shards}} shards",
+          "refId": "A"
+        }
+      ],
+      "title": "Step",
+      "type": "stat"
+    },
+    {
+      "datasource": "${datasource}",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "7.5.17",
+      "targets": [
+        {
+          "expr": "pysimbay_num_particles{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "{{backend}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Particles",
+      "type": "stat"
+    },
+    {
+      "datasource": "${datasource}",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "7.5.17",
+      "targets": [
+        {
+          "expr": "pysimbay_ess_ratio{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "{{backend}}",
+          "refId": "A"
+        }
+      ],
+      "title": "ESS Ratio",
+      "type": "stat"
+    },
+    {
+      "datasource": "${datasource}",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "7.5.17",
+      "targets": [
+        {
+          "expr": "pysimbay_resampled{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "{{backend}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Resampled",
+      "type": "stat"
+    },
+    {
+      "datasource": "${datasource}",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "7.5.17",
+      "targets": [
+        {
+          "expr": "pysimbay_error_count{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "{{backend}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Errors",
+      "type": "stat"
+    },
+    {
+      "datasource": "${datasource}",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "pluginVersion": "7.5.17",
+      "targets": [
+        {
+          "expr": "pysimbay_sync_count{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "{{backend}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Host Syncs",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "id": 8,
+      "title": "Timing",
+      "type": "row",
+      "panels": []
+    },
+    {
+      "aliasColors": {},
+      "bars": false,
+      "dashLength": 10,
+      "dashes": false,
+      "datasource": "${datasource}",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "fill": 1,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 6
+      },
+      "id": 9,
+      "legend": {
+        "avg": false,
+        "current": true,
+        "max": false,
+        "min": false,
+        "show": true,
+        "total": false,
+        "values": true
+      },
+      "lines": true,
+      "linewidth": 1,
+      "nullPointMode": "connected",
+      "options": {
+        "alertThreshold": true
+      },
+      "pluginVersion": "7.5.17",
+      "pointradius": 2,
+      "points": false,
+      "renderer": "flot",
+      "targets": [
+        {
+          "expr": "pysimbay_step_time_ms{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "total {{backend}}/{{num_shards}}",
+          "refId": "A"
+        },
+        {
+          "expr": "pysimbay_predict_time_ms{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "predict {{backend}}/{{num_shards}}",
+          "refId": "B"
+        },
+        {
+          "expr": "pysimbay_likelihood_time_ms{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "likelihood {{backend}}/{{num_shards}}",
+          "refId": "C"
+        },
+        {
+          "expr": "pysimbay_resample_time_ms{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "resample {{backend}}/{{num_shards}}",
+          "refId": "D"
+        }
+      ],
+      "title": "Step Timing",
+      "type": "graph",
+      "xaxis": {
+        "mode": "time",
+        "show": true
+      },
+      "yaxes": [
+        {
+          "format": "ms",
+          "show": true
+        },
+        {
+          "format": "short",
+          "show": true
+        }
+      ]
+    },
+    {
+      "aliasColors": {},
+      "bars": false,
+      "dashLength": 10,
+      "dashes": false,
+      "datasource": "${datasource}",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "fill": 1,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 6
+      },
+      "id": 10,
+      "legend": {
+        "current": true,
+        "show": true,
+        "values": true
+      },
+      "lines": true,
+      "linewidth": 1,
+      "nullPointMode": "connected",
+      "options": {
+        "alertThreshold": true
+      },
+      "pluginVersion": "7.5.17",
+      "pointradius": 2,
+      "points": false,
+      "renderer": "flot",
+      "targets": [
+        {
+          "expr": "pysimbay_normalize_time_ms{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "normalize {{backend}}/{{num_shards}}",
+          "refId": "A"
+        },
+        {
+          "expr": "pysimbay_state_sync_time_ms{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "state sync {{backend}}/{{num_shards}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Bookkeeping Timing",
+      "type": "graph",
+      "xaxis": {
+        "mode": "time",
+        "show": true
+      },
+      "yaxes": [
+        {
+          "format": "ms",
+          "show": true
+        },
+        {
+          "format": "short",
+          "show": true
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "id": 11,
+      "title": "Filter Health",
+      "type": "row",
+      "panels": []
+    },
+    {
+      "aliasColors": {},
+      "bars": false,
+      "datasource": "${datasource}",
+      "fill": 1,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 15
+      },
+      "id": 12,
+      "legend": {
+        "current": true,
+        "show": true,
+        "values": true
+      },
+      "lines": true,
+      "linewidth": 1,
+      "nullPointMode": "connected",
+      "options": {
+        "alertThreshold": true
+      },
+      "pluginVersion": "7.5.17",
+      "renderer": "flot",
+      "targets": [
+        {
+          "expr": "pysimbay_ess{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "ESS {{backend}}/{{num_shards}}",
+          "refId": "A"
+        },
+        {
+          "expr": "pysimbay_ess_ratio{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "ESS ratio {{backend}}/{{num_shards}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Effective Sample Size",
+      "type": "graph",
+      "xaxis": {
+        "mode": "time",
+        "show": true
+      },
+      "yaxes": [
+        {
+          "format": "short",
+          "show": true
+        },
+        {
+          "format": "short",
+          "show": true
+        }
+      ]
+    },
+    {
+      "aliasColors": {},
+      "bars": false,
+      "datasource": "${datasource}",
+      "fill": 1,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 15
+      },
+      "id": 13,
+      "legend": {
+        "current": true,
+        "show": true,
+        "values": true
+      },
+      "lines": true,
+      "linewidth": 1,
+      "nullPointMode": "connected",
+      "options": {
+        "alertThreshold": true
+      },
+      "pluginVersion": "7.5.17",
+      "renderer": "flot",
+      "targets": [
+        {
+          "expr": "pysimbay_weight_entropy{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "entropy {{backend}}/{{num_shards}}",
+          "refId": "A"
+        },
+        {
+          "expr": "pysimbay_extinction_reset{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "extinction reset {{backend}}/{{num_shards}}",
+          "refId": "B"
+        },
+        {
+          "expr": "pysimbay_num_zero_likelihood_particles{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "zero likelihoods {{backend}}/{{num_shards}}",
+          "refId": "C"
+        }
+      ],
+      "title": "Weight Health",
+      "type": "graph",
+      "xaxis": {
+        "mode": "time",
+        "show": true
+      },
+      "yaxes": [
+        {
+          "format": "short",
+          "show": true
+        },
+        {
+          "format": "short",
+          "show": true
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "id": 14,
+      "title": "Likelihoods And Estimates",
+      "type": "row",
+      "panels": []
+    },
+    {
+      "aliasColors": {},
+      "bars": false,
+      "datasource": "${datasource}",
+      "fill": 1,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "id": 15,
+      "legend": {
+        "current": true,
+        "show": true,
+        "values": true
+      },
+      "lines": true,
+      "linewidth": 1,
+      "nullPointMode": "connected",
+      "options": {
+        "alertThreshold": true
+      },
+      "pluginVersion": "7.5.17",
+      "renderer": "flot",
+      "targets": [
+        {
+          "expr": "pysimbay_likelihood_min{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "min {{backend}}/{{num_shards}}",
+          "refId": "A"
+        },
+        {
+          "expr": "pysimbay_likelihood_mean{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "mean {{backend}}/{{num_shards}}",
+          "refId": "B"
+        },
+        {
+          "expr": "pysimbay_likelihood_max{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "max {{backend}}/{{num_shards}}",
+          "refId": "C"
+        }
+      ],
+      "title": "Likelihood Summary",
+      "type": "graph",
+      "xaxis": {
+        "mode": "time",
+        "show": true
+      },
+      "yaxes": [
+        {
+          "format": "short",
+          "show": true
+        },
+        {
+          "format": "short",
+          "show": true
+        }
+      ]
+    },
+    {
+      "aliasColors": {},
+      "bars": false,
+      "datasource": "${datasource}",
+      "fill": 1,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "id": 16,
+      "legend": {
+        "current": true,
+        "show": true,
+        "values": true
+      },
+      "lines": true,
+      "linewidth": 1,
+      "nullPointMode": "connected",
+      "options": {
+        "alertThreshold": true
+      },
+      "pluginVersion": "7.5.17",
+      "renderer": "flot",
+      "targets": [
+        {
+          "expr": "pysimbay_estimate_mean{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "mean d{{dimension}} {{backend}}/{{num_shards}}",
+          "refId": "A"
+        },
+        {
+          "expr": "pysimbay_estimate_std{backend=~\"$backend\",num_shards=~\"$num_shards\"}",
+          "legendFormat": "std d{{dimension}} {{backend}}/{{num_shards}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Estimate Mean / Std",
+      "type": "graph",
+      "xaxis": {
+        "mode": "time",
+        "show": true
+      },
+      "yaxes": [
+        {
+          "format": "short",
+          "show": true
+        },
+        {
+          "format": "short",
+          "show": true
+        }
+      ]
+    }
+    ,
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "id": 17,
+      "title": "Input",
+      "type": "row",
+      "panels": []
+    },
+    {
+      "aliasColors": {},
+      "bars": false,
+      "datasource": "${datasource}",
+      "fill": 1,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      },
+      "id": 18,
+      "legend": {
+        "current": true,
+        "show": true,
+        "values": true
+      },
+      "lines": true,
+      "linewidth": 1,
+      "nullPointMode": "connected",
+      "options": {
+        "alertThreshold": true
+      },
+      "pluginVersion": "7.5.17",
+      "renderer": "flot",
+      "targets": [
+        {
+          "expr": "rate(pysimbay_input_events_total[1m])",
+          "legendFormat": "input events/sec",
+          "refId": "A"
+        }
+      ],
+      "title": "Input Publish Rate",
+      "type": "graph",
+      "xaxis": {
+        "mode": "time",
+        "show": true
+      },
+      "yaxes": [
+        {
+          "format": "ops",
+          "show": true
+        },
+        {
+          "format": "short",
+          "show": true
+        }
+      ]
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "links": []
+}

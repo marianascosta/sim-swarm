@@ -1,0 +1,76 @@
+classDiagram
+direction LR
+
+class WarpParticleFilterFactories {
+    <<factory>>
+    +build_warp_particle_filter()
+    +build_ray_warp_particle_filter()
+}
+
+class ParticleFilterRegularized {
+    <<LocalFilter>>
+    +step()
+    +predict()
+    +update()
+    +resample()
+    +estimate()
+}
+
+class RayWarpParticleFilter {
+    <<RayFacade>>
+    +step()
+    +estimate()
+    +snapshot()
+    +close()
+}
+
+class BaseMotionModel {
+    <<strategy>>
+    +propagate()
+    +change_internal_state()
+}
+
+class BaseMeasurementModel {
+    <<strategy>>
+    +compute_likelihoods()
+}
+
+class WarpPositionMotionModel {
+    <<WarpStrategy>>
+    +propagate()
+    +change_internal_state()
+}
+
+class WarpBinaryContactMeasurementModel {
+    <<WarpStrategy>>
+    +compute_likelihoods()
+}
+
+class WarpRobotContainer {
+    <<BatchedWarpState>>
+    +model
+    +data
+    +warp_model
+    +warp_data
+}
+
+class MujocoWarpRobot {
+    <<SimulationAdapter>>
+    +step()
+    +forward()
+    +sync_host()
+}
+
+WarpParticleFilterFactories ..> ParticleFilterRegularized : local
+WarpParticleFilterFactories ..> RayWarpParticleFilter : distributed
+
+ParticleFilterRegularized o-- BaseMotionModel
+ParticleFilterRegularized o-- BaseMeasurementModel
+BaseMotionModel <|-- WarpPositionMotionModel
+BaseMeasurementModel <|-- WarpBinaryContactMeasurementModel
+
+WarpPositionMotionModel o-- WarpRobotContainer : writes particle state
+WarpBinaryContactMeasurementModel o-- WarpRobotContainer : reads contacts
+WarpRobotContainer *-- MujocoWarpRobot : owns
+
+RayWarpParticleFilter ..> ParticleFilterRegularized : shards across Ray actors

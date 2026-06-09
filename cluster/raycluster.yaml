@@ -1,0 +1,111 @@
+apiVersion: ray.io/v1
+kind: RayCluster
+metadata:
+  name: simbay-cluster
+spec:
+  rayVersion: "2.55.1"
+  enableInTreeAutoscaling: true
+  autoscalerOptions:
+    upscalingMode: Default
+    idleTimeoutSeconds: 60
+  headGroupSpec:
+    serviceType: LoadBalancer
+    rayStartParams:
+      dashboard-host: "0.0.0.0"
+      num-cpus: "0"
+      num-gpus: "0"
+      tracing-startup-hook: "pysimbay.tracing:setup_tracing"
+    template:
+      spec:
+        containers:
+          - name: ray-head
+            image: marianascosta/simbay-ray:demo.2.55.1
+            imagePullPolicy: Always
+            securityContext:
+              capabilities:
+                add:
+                  - SYS_PTRACE
+            ports:
+              - name: gcs
+                containerPort: 6379
+              - name: dashboard
+                containerPort: 8265
+              - name: client
+                containerPort: 10001
+              - name: grafana
+                containerPort: 3000
+            env:
+              - name: PYTHONPATH
+                value: /serve_app/pysimbay/src:/serve_app:/serve_app/src
+              - name: PYSIMBAY_OTLP_ENDPOINT
+                value: http://tempo.observability.svc.cluster.local:4318
+              - name: PYSIMBAY_OTLP_PROTOCOL
+                value: http/protobuf
+              - name: PYSIMBAY_OTEL_SERVICE_NAME
+                value: pysimbay
+              - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                value: http://tempo.observability.svc.cluster.local:4318
+              - name: OTEL_EXPORTER_OTLP_PROTOCOL
+                value: http/protobuf
+              - name: OTEL_SERVICE_NAME
+                value: pysimbay
+              - name: RAY_PROMETHEUS_HOST
+                value: http://prometheus-kube-prometheus-prometheus.prometheus-system.svc.cluster.local:9090
+              - name: RAY_GRAFANA_HOST
+                value: http://prometheus-grafana.prometheus-system.svc.cluster.local:80
+              - name: RAY_GRAFANA_IFRAME_HOST
+                value: http://localhost:3000
+              # - name: GRPC_ENABLE_FORK_SUPPORT
+              #   value: "0"
+              # - name: GRPC_POLL_STRATEGY
+              #   value: "poll"
+          - name: grafana-proxy
+            image: alpine/socat:1.8.0.0
+            args:
+              - TCP-LISTEN:3000,fork,reuseaddr
+              - TCP:prometheus-grafana.prometheus-system.svc.cluster.local:80
+  workerGroupSpecs:
+    - groupName: gpu-workers
+      replicas: 1
+      minReplicas: 1
+      maxReplicas: 4
+      rayStartParams:
+        num-gpus: "1"
+        # Required when enableInTreeAutoscaling: true — the autoscaler needs to
+        # know the per-pod CPU shape to compute scale-up decisions. Without
+        # this (or a container resources.limits.cpu) the autoscaler sidecar
+        # crashes with "failed to detect `CPU` resources for group ...".
+        num-cpus: "16"
+        tracing-startup-hook: "pysimbay.tracing:setup_tracing"
+      template:
+        spec:
+          runtimeClassName: nvidia
+          containers:
+            - name: ray-worker
+              image: marianascosta/simbay-ray:demo.2.55.1
+              imagePullPolicy: Always
+              securityContext:
+                capabilities:
+                  add:
+                    - SYS_PTRACE
+              ports:
+                - name: pysb-metrics
+                  containerPort: 8000
+              resources:
+                limits:
+                  nvidia.com/gpu: "1"
+              env:
+                - name: PYTHONPATH
+                  value: /serve_app/pysimbay/src:/serve_app:/serve_app/src
+                - name: PYSIMBAY_OTLP_ENDPOINT
+                  value: http://tempo.observability.svc.cluster.local:4318
+                - name: PYSIMBAY_OTLP_PROTOCOL
+                  value: http/protobuf
+                - name: PYSIMBAY_OTEL_SERVICE_NAME
+                  value: pysimbay
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: http://tempo.observability.svc.cluster.local:4318
+                - name: OTEL_EXPORTER_OTLP_PROTOCOL
+                  value: http/protobuf
+                - name: OTEL_SERVICE_NAME
+                  value: pysimbay
