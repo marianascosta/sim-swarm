@@ -113,12 +113,12 @@ Run the mass-estimation demo:
 uv run python demo/mass_estimation.py
 ```
 
-The demo uses `ParticleFilter(...)` with `MassMotionModel` and `MassMeasurementModel`; distributed execution is selected through the public API, not by constructing backend-specific classes in the demo.
+The demo uses `ParticleFilter(robot=..., ...)` with `MassMotionModel` and `MassMeasurementModel`; distributed execution is selected through the public API, not backend-specific demo classes.
 
 ## Public API
 
-- `ParticleFilter(...)`: construct the public filter facade. Users pass the
-  motion and measurement model interface once; the facade selects the local
+- `ParticleFilter(robot=..., ...)`: construct the public filter facade. Users pass the
+  robot plus motion and measurement model interfaces once; the facade selects the local
   implementation, the Ray/Warp implementation, or the internal distributed mass
   implementation from `execution` / `PYSIMBAY_EXECUTION`, records each
   post-step estimate, and exposes `get_history()` for plotting.
@@ -269,3 +269,12 @@ Labels:
 
 Prometheus metrics are numeric, so `backend` and `num_shards` are labels rather
 than standalone `pysimbay_backend` / `pysimbay_num_shards` samples.
+
+### Common problems
+
+### Cluster
+
+
+- Kubernetes GPU containers fail with: `failed to initialize NVML: Driver/library version mismatch`
+    - check `nvidia-smi`
+    - if that fails run `sudo apt install nvidia-utils-<version>-server`

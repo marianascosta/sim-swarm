@@ -18,12 +18,18 @@ from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (
-    OTLPSpanExporter as OTLPGrpcSpanExporter,
-)
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import (
-    OTLPSpanExporter as OTLPHttpSpanExporter,
-)
+try:
+    from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (
+        OTLPSpanExporter as OTLPGrpcSpanExporter,
+    )
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import (
+        OTLPSpanExporter as OTLPHttpSpanExporter,
+    )
+    _OTLP_EXPORTER_IMPORT_ERROR: ImportError | None = None
+except ImportError as exc:
+    OTLPGrpcSpanExporter = None
+    OTLPHttpSpanExporter = None
+    _OTLP_EXPORTER_IMPORT_ERROR = exc
 from ray.util.tracing import tracing_helper
 
 OTLP_ENDPOINT_ENV = "PYSIMBAY_OTLP_ENDPOINT"
@@ -87,12 +93,11 @@ def setup_tracing() -> None:
             provider = TracerProvider(
                 resource=Resource.create({"service.name": service_name})
             )
+            exporter = None
             if _should_export_spans(endpoint):
-                provider.add_span_processor(
-                    BatchSpanProcessor(
-                        _build_span_exporter(endpoint=endpoint, protocol=protocol)
-                    )
-                )
+                exporter = _build_span_exporter(endpoint=endpoint, protocol=protocol)
+            if exporter is not None:
+                provider.add_span_processor(BatchSpanProcessor(exporter))
             else:
                 _log_tracing_setup(
                     "Skipping PySimbay OTLP export in this process "
@@ -120,7 +125,14 @@ def _disable_ray_tracing_helper() -> None:
     tracing_helper._opentelemetry = None
 
 
-def _build_span_exporter(endpoint: str, protocol: str) -> Any:
+def _build_span_exporter(endpoint: str, protocol: str) -> Any | None:
+    if _OTLP_EXPORTER_IMPORT_ERROR is not None:
+        _log_tracing_setup(
+            "Skipping PySimbay OTLP export because exporter package is missing: %s",
+            _OTLP_EXPORTER_IMPORT_ERROR,
+        )
+        return None
+
     normalized_protocol = protocol.strip().lower()
     if normalized_protocol in {"http/protobuf", "http"}:
         return OTLPHttpSpanExporter(endpoint=_http_trace_endpoint(endpoint))

@@ -36,7 +36,7 @@ class DistributedMassFilter:
             self._ray.init(
                 address=ray_address,
                 ignore_reinit_error=True,
-                runtime_env=runtime_env,
+                runtime_env=_runtime_env(runtime_env),
             )
             self._owns_ray = True
 
@@ -73,15 +73,33 @@ class DistributedMassFilter:
             self._actors.append(
                 actor_cls.remote(
                     self.particles[offset:next_offset],
-                    self.motion_model,
-                    self.measurement_model,
+                    _model_spec(self.motion_model),
+                    _model_spec(self.measurement_model),
                 )
             )
             offset = next_offset
+        self._wait_for_actor_startup()
 
     @property
     def num_shards(self) -> int:
         return len(self._actors)
+
+    def _wait_for_actor_startup(self) -> None:
+        timeout_s = float(os.environ.get("PYSIMBAY_RAY_ACTOR_STARTUP_TIMEOUT", "30"))
+        try:
+            self._ray.get(
+                [actor.ready.remote() for actor in self._actors],
+                timeout=timeout_s,
+            )
+        except Exception as exc:
+            available = _safe_ray_resources(self._ray, "available_resources")
+            cluster = _safe_ray_resources(self._ray, "cluster_resources")
+            raise RuntimeError(
+                "Ray particle-filter actors did not start within "
+                f"{timeout_s:.1f}s. This usually means Ray has no healthy "
+                "worker resources for the requested actor shape. "
+                f"available_resources={available}; cluster_resources={cluster}"
+            ) from exc
 
     def update_internal_state(self, state: dict[str, Any]) -> None:
         self._ray.get([
@@ -210,6 +228,45 @@ class DistributedMassFilter:
         self._ray.get(refs)
 
 
+def _runtime_env(runtime_env: dict[str, Any] | None) -> dict[str, Any] | None:
+    if runtime_env is None:
+        return None
+    return dict(runtime_env)
+
+
+def _safe_ray_resources(ray_module: Any, method_name: str) -> dict[str, Any] | str:
+    try:
+        method = getattr(ray_module, method_name)
+        return dict(method())
+    except Exception as exc:
+        return f"unavailable: {exc}"
+
+
+def _model_spec(model: Any) -> dict[str, Any]:
+    cls = model if isinstance(model, type) else type(model)
+    state = {} if isinstance(model, type) else dict(getattr(model, "__dict__", {}))
+    state.pop("simulation", None)
+    return {
+        "module": cls.__module__,
+        "name": cls.__qualname__,
+        "state": state,
+    }
+
+
+def _build_model_from_spec(spec: Any) -> Any:
+    if not isinstance(spec, dict) or not {"module", "name", "state"} <= spec.keys():
+        return spec
+
+    import importlib
+
+    value: Any = importlib.import_module(spec["module"])
+    for part in spec["name"].split("."):
+        value = getattr(value, part)
+    model = value()
+    model.__dict__.update(spec["state"])
+    return model
+
+
 class _MassParticleShard:
     def __init__(
         self,
@@ -223,8 +280,11 @@ class _MassParticleShard:
             1.0 / self.particles.shape[0],
             dtype=np.float64,
         )
-        self.motion_model = motion_model
-        self.measurement_model = measurement_model
+        self.motion_model = _build_model_from_spec(motion_model)
+        self.measurement_model = _build_model_from_spec(measurement_model)
+
+    def ready(self) -> bool:
+        return True
 
     def update_internal_state(self, state: dict[str, Any]) -> None:
         self.motion_model.change_internal_state(self.particles, state)

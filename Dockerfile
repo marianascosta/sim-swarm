@@ -30,14 +30,15 @@ WORKDIR /serve_app
 RUN python -m pip install --no-cache-dir --upgrade pip
 
 COPY pyproject.toml README.md ./
-COPY pysimbay ./pysimbay
+COPY src ./src
 RUN python -m pip install --no-cache-dir \
-    ./pysimbay \
+    . \
     "matplotlib>=3.10.9,<4.0.0" \
     "open3d>=0.19.0,<0.20.0" \
-    "opentelemetry-proto>=1.27,<2.0" \
-    "opentelemetry-exporter-otlp-proto-grpc>=1.34.1,<2.0" \
-    "opentelemetry-exporter-otlp-proto-http>=1.34.1,<2.0" \
+    "opentelemetry-proto>=1.34.1,<1.35.0" \
+    "opentelemetry-exporter-otlp-proto-grpc>=1.34.1,<1.35.0" \
+    "opentelemetry-exporter-otlp-proto-http>=1.34.1,<1.35.0" \
+    "proto-plus>=1.26,<2.0" \
     "py-spy>=0.4.2,<0.5.0"
 
 RUN python -c "import importlib.util; assert importlib.util.find_spec('pysimbay.tracing')"

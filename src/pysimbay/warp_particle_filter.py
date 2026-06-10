@@ -85,7 +85,16 @@ _RAY_WORKING_DIR_EXCLUDES = [
     "*.mkv",
     "*.mov",
     "*.mjb",
+    # scene.xml resolves meshes through scene/assets. The scene root contains
+    # duplicate mesh files that bloat Ray runtime packages and have caused CRC
+    # failures while workers unpack archives. Keep scene/assets/*, drop only
+    # root-level duplicates for both repo-root and demo-root working dirs.
+    "demo/scene/*.obj",
+    "demo/scene/*.stl",
+    "scene/*.obj",
+    "scene/*.stl",
     "pysimbay",
+    ".claude", ".agents"
 ]
 
 def shard_sizes(total: int, max_size: int) -> list[int]:
@@ -107,6 +116,7 @@ def build_warp_particle_filter(
     dt: float,
     ess_threshold: float,
     *,
+    mujoco_model: str | None = None,
     nconmax: int | None = None,
     njmax: int | None = None,
     nccdmax: int | None = None,
@@ -120,6 +130,7 @@ def build_warp_particle_filter(
         num_particles=num_particles,
         props=object_props,
         dt=dt,
+        xml_path=mujoco_model,
         nconmax=nconmax,
         njmax=njmax,
         nccdmax=nccdmax,
@@ -149,6 +160,7 @@ def build_ray_warp_particle_filter(
     dt: float,
     ess_threshold: float,
     *,
+    mujoco_model: str | None = None,
     nconmax: int | None = None,
     njmax: int | None = None,
     nccdmax: int | None = None,
@@ -216,6 +228,7 @@ def build_ray_warp_particle_filter(
                 object_props=object_props,
                 dt=dt,
                 ess_threshold=ess_threshold,
+                mujoco_model=mujoco_model,
                 nconmax=nconmax,
                 njmax=njmax,
                 nccdmax=nccdmax,
@@ -261,12 +274,6 @@ def _ray_runtime_env(runtime_env: dict[str, Any] | None) -> dict[str, Any]:
     if package_module not in py_modules:
         py_modules.append(package_module)
     runtime_env["py_modules"] = py_modules
-
-    pip_packages = list(runtime_env.get("pip", []))
-    for package in _RAY_PIP_PACKAGES:
-        if package not in pip_packages:
-            pip_packages.append(package)
-    runtime_env["pip"] = pip_packages
 
     env_vars = dict(runtime_env.get("env_vars", {}))
     ray_otlp_endpoint = _ray_otlp_endpoint()

@@ -62,6 +62,15 @@ class MassMotionModel:
         if self.simulation is None:
             return particles
 
+        if isinstance(self.simulation, MujocoCpuSimulation):
+            ctrl = control_input.get("joints")
+            gripper = control_input.get("gripper")
+            self.simulation.step_all(
+                ctrl=np.asarray(ctrl, dtype=float) if ctrl is not None else None,
+                gripper=float(gripper) if gripper is not None else None,
+            )
+            return particles
+
         robot = getattr(self.simulation, "warp_robot", self.simulation)
         if "gripper" in control_input and hasattr(robot, "move_gripper"):
             robot.move_gripper(float(control_input["gripper"]))
@@ -71,6 +80,20 @@ class MassMotionModel:
 
     def change_internal_state(self, particles: np.ndarray, real_state: dict) -> None:
         if self.simulation is None:
+            return
+
+        if isinstance(self.simulation, MujocoCpuSimulation):
+            self.simulation.set_particle_masses(np.asarray(particles)[:, 0])
+            qpos = real_state.get("qpos")
+            qvel = real_state.get("qvel")
+            ctrl = real_state.get("ctrl")
+            if qpos is not None and qvel is not None:
+                self.simulation.sync_state_from(
+                    np.asarray(qpos, dtype=float),
+                    np.asarray(qvel, dtype=float),
+                    ctrl=np.asarray(ctrl, dtype=float) if ctrl is not None else None,
+                )
+            self.simulation.forward_all()
             return
 
         robot = getattr(self.simulation, "warp_robot", self.simulation)
@@ -84,7 +107,7 @@ class MassMeasurementModel:
         self,
         simulation: Any | None = None,
         torque_std: float = 0.05,
-        sensor: str = "mass_from_force",
+        sensor: str = "force_z",
         *,
         sigma: float | None = None,
     ) -> None:
@@ -109,7 +132,11 @@ class MassMeasurementModel:
                     "a simulation is required for mass sensors other than "
                     "'mass_from_force', 'force_z', and 'force_norm'"
                 )
-            if self.sensor == "torque_norm" and hasattr(self.simulation, "warp_data"):
+            if isinstance(self.simulation, MujocoCpuSimulation):
+                simulated_measurements = _cpu_sim_sensor_read(
+                    self.simulation, self.sensor
+                )
+            elif self.sensor == "torque_norm" and hasattr(self.simulation, "warp_data"):
                 simulated_measurements = _warp_torque_norms(self.simulation)
             else:
                 simulated_measurements = np.asarray([
@@ -163,6 +190,25 @@ def _warp_torque_norms(simulation: Any) -> np.ndarray:
     return np.linalg.norm(torques, axis=1)
 
 
+def _cpu_sim_sensor_read(simulation: MujocoCpuSimulation, sensor: str) -> np.ndarray:
+    if sensor in ("torque_y", "torque_z", "torque_norm"):
+        torques = simulation.read_torques()
+        if sensor == "torque_y":
+            return torques[:, 1]
+        if sensor == "torque_z":
+            return torques[:, 2]
+        return np.linalg.norm(torques, axis=1)
+    if sensor in ("force_z", "force_norm"):
+        forces = simulation.read_forces()
+        if sensor == "force_z":
+            return forces[:, 2]
+        return np.linalg.norm(forces, axis=1)
+    if sensor == "mass_from_force":
+        forces = simulation.read_forces()
+        return np.abs(forces[:, 2]) / 9.80665
+    raise ValueError(f"Unknown sensor for CPU simulation: {sensor!r}")
+
+
 def _mass_sensor_read(robot: Any, sensor: str) -> float:
     if sensor == "mass_from_force":
         return abs(float(robot.get_force_reads()[2])) / 9.80665
@@ -172,11 +218,13 @@ def _mass_sensor_read(robot: Any, sensor: str) -> float:
         return float(np.linalg.norm(robot.get_force_reads()))
     if sensor == "torque_y":
         return float(robot.get_torque_reads()[1])
+    if sensor == "torque_z":
+        return float(robot.get_torque_reads()[2])
     if sensor == "torque_norm":
         return float(np.linalg.norm(robot.get_torque_reads()))
     raise ValueError(
         "sensor must be one of 'mass_from_force', 'force_z', 'force_norm', "
-        "'torque_y', or 'torque_norm'"
+        "'torque_y', 'torque_z', or 'torque_norm'"
     )
 
 
@@ -185,6 +233,7 @@ class ParticleFilter:
     def __init__(
         self,
         *,
+        robot: Any | None = None,
         num_particles: int,
         limits: tuple[Any, Any],
         object_props: dict[str, Any],
@@ -212,6 +261,7 @@ class ParticleFilter:
         ray_address: str | None = None,
         runtime_env: dict[str, Any] | None = None,
     ) -> None:
+        self.robot = robot
         self._filter = _build_particle_filter(
             num_particles=num_particles,
             limits=limits,
@@ -331,13 +381,17 @@ class ParticleFilter:
         torque_offset: float = 0.0,
         sensor_bias: float = 0.0,
     ) -> None:
-        sensor = getattr(self._filter.measurement_model, "sensor", "mass_from_force")
+        sensor = getattr(self._filter.measurement_model, "sensor", "force_z")
         needs_sim_sync = sensor not in _ANALYTICAL_SENSORS
         rng = np.random.default_rng()
         for control in trajectory:
             if hasattr(robot, "sync_host"):
                 robot.sync_host()
-            state = {"qpos": robot.data.qpos.copy(), "qvel": robot.data.qvel.copy()}
+            state = {
+                "qpos": robot.data.qpos.copy(),
+                "qvel": robot.data.qvel.copy(),
+                "ctrl": robot.data.ctrl.copy(),
+            }
             if needs_sim_sync:
                 self.update_internal_state(state)
             raw = _mass_sensor_read(robot, sensor)
@@ -357,6 +411,7 @@ class ParticleFilter:
 
 def build_particle_filter(
     *,
+    robot: Any | None = None,
     num_particles: int,
     limits: tuple[Any, Any],
     object_props: dict[str, Any],
@@ -385,6 +440,7 @@ def build_particle_filter(
     runtime_env: dict[str, Any] | None = None,
 ) -> ParticleFilter:
     return ParticleFilter(
+        robot=robot,
         num_particles=num_particles,
         limits=limits,
         object_props=object_props,
@@ -472,6 +528,7 @@ def _build_particle_filter(
             object_props=object_props,
             dt=dt,
             ess_threshold=ess_threshold,
+            mujoco_model=mujoco_model,
             mujoco_backend=selected_backend,
             motion_model=motion_model,
             measurement_model=measurement_model,
@@ -493,8 +550,21 @@ def _build_particle_filter(
         raise ValueError(f"unsupported execution mode: {selected_execution!r}")
 
     simulation = None
-    needs_sim = selected_backend == "warp" or _measurement_needs_simulation(measurement_model)
-    if needs_sim:
+    needs_sim = selected_backend in ("warp", "cpu") or _measurement_needs_simulation(measurement_model)
+
+    if selected_backend == "cpu" and needs_sim:
+        simulation = MujocoCpuSimulation(
+            num_particles=num_particles,
+            props=object_props,
+            dt=dt,
+            xml_path=mujoco_model,
+            object_body_name=object_body_name,
+            force_sensor_name=force_sensor_name,
+            torque_sensor_name=torque_sensor_name,
+            ee_site_name=ee_site_name,
+        )
+        simulation.headless = headless
+    elif needs_sim:
         simulation = MujocoWarpSimulation(
             num_particles=num_particles,
             props=object_props,
@@ -508,7 +578,7 @@ def _build_particle_filter(
             device=selected_device,
         )
         simulation.headless = headless
-    elif selected_backend != "none":
+    elif selected_backend not in ("none", "cpu"):
         raise ValueError(f"unsupported MuJoCo backend: {selected_backend!r}")
 
     motion_model = _build_model(
@@ -538,8 +608,11 @@ def _build_particle_filter(
     particle_filter.headless = headless
 
     if simulation is not None:
-        simulation.warp_robot.step(1)
-        simulation.warp_robot.sync_host()
+        if hasattr(simulation, "warp_robot"):
+            simulation.warp_robot.step(1)
+            simulation.warp_robot.sync_host()
+        elif isinstance(simulation, MujocoCpuSimulation):
+            simulation.forward_all()
         particle_filter.container = simulation
         particle_filter.simulation = simulation
 
@@ -553,6 +626,7 @@ def _build_distributed_particle_filter(
     object_props: dict[str, Any],
     dt: float,
     ess_threshold: float,
+    mujoco_model: str,
     mujoco_backend: str,
     motion_model: Any,
     measurement_model: Any,
@@ -613,6 +687,7 @@ def _build_distributed_particle_filter(
         object_props=object_props,
         dt=dt,
         ess_threshold=ess_threshold,
+        mujoco_model=mujoco_model,
         nconmax=nconmax,
         njmax=njmax,
         nccdmax=nccdmax,
@@ -729,5 +804,215 @@ def _build_model(model: Any, simulation: Any | None, **kwargs: Any) -> Any:
 
 
 class MujocoCpuSimulation:
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        raise NotImplementedError("CPU MuJoCo backend is not implemented")
+    """CPU MuJoCo simulation that creates N independent model/data pairs.
+
+    Each particle gets its own MuJoCo instance so that body properties (mass)
+    can differ across particles while sharing the same control inputs.
+    """
+
+    def __init__(
+        self,
+        *,
+        robot: Any | None = None,
+        num_particles: int,
+        props: dict[str, Any],
+        dt: float,
+        xml_path: str | None = None,
+        object_body_name: str = "object",
+        force_sensor_name: str = "hand_force",
+        torque_sensor_name: str = "hand_torque",
+        ee_site_name: str = "pinch_site",
+        **_kwargs: Any,
+    ) -> None:
+        import mujoco
+
+        if num_particles < 1:
+            raise ValueError(f"num_particles must be >= 1, got {num_particles}")
+        if xml_path is None:
+            raise ValueError("xml_path is required for MujocoCpuSimulation")
+
+        self.num_particles = num_particles
+        self.props = props
+        self.dt = dt
+        self.xml_path = xml_path
+        self.object_body_name = object_body_name
+        self.headless = True
+
+        self._models: list[Any] = []
+        self._datas: list[Any] = []
+        self._force_addresses: list[int | None] = []
+        self._torque_addresses: list[int | None] = []
+        self._ee_site_ids: list[int] = []
+        self._object_body_ids: list[int] = []
+
+        home_qpos = np.array([0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853])
+
+        for _ in range(num_particles):
+            model = mujoco.MjModel.from_xml_path(xml_path)
+            model.opt.timestep = dt
+            data = mujoco.MjData(model)
+            data.qpos[:7] = home_qpos
+            data.ctrl[:7] = home_qpos
+
+            body_id = mujoco.mj_name2id(
+                model, mujoco.mjtObj.mjOBJ_BODY, object_body_name
+            )
+            if body_id != -1 and "mass" in props:
+                model.body_mass[body_id] = props["mass"]
+
+            force_sid = mujoco.mj_name2id(
+                model, mujoco.mjtObj.mjOBJ_SENSOR, force_sensor_name
+            )
+            torque_sid = mujoco.mj_name2id(
+                model, mujoco.mjtObj.mjOBJ_SENSOR, torque_sensor_name
+            )
+            ee_sid = mujoco.mj_name2id(
+                model, mujoco.mjtObj.mjOBJ_SITE, ee_site_name
+            )
+
+            mujoco.mj_forward(model, data)
+
+            self._models.append(model)
+            self._datas.append(data)
+            self._force_addresses.append(
+                None if force_sid == -1 else int(model.sensor_adr[force_sid])
+            )
+            self._torque_addresses.append(
+                None if torque_sid == -1 else int(model.sensor_adr[torque_sid])
+            )
+            self._ee_site_ids.append(ee_sid)
+            self._object_body_ids.append(body_id)
+
+    @property
+    def model(self) -> Any:
+        return self._models[0]
+
+    @property
+    def data(self) -> Any:
+        return self._datas[0]
+
+    @property
+    def robots(self) -> list[_CpuParticleRobot]:
+        return [
+            _CpuParticleRobot(
+                self._models[i],
+                self._datas[i],
+                self._force_addresses[i],
+                self._torque_addresses[i],
+                self._ee_site_ids[i],
+            )
+            for i in range(self.num_particles)
+        ]
+
+    def set_particle_masses(self, masses: np.ndarray) -> None:
+        import mujoco as mj
+
+        masses = np.asarray(masses, dtype=float).reshape(-1)
+        for i, mass in enumerate(masses):
+            body_id = self._object_body_ids[i]
+            if body_id != -1:
+                self._models[i].body_mass[body_id] = float(mass)
+                mj.mj_setConst(self._models[i], self._datas[i])
+
+    def step_all(
+        self,
+        ctrl: np.ndarray | None = None,
+        gripper: float | None = None,
+    ) -> None:
+        import mujoco as mj
+
+        for i in range(self.num_particles):
+            if ctrl is not None:
+                self._datas[i].ctrl[:7] = ctrl[:7]
+            if gripper is not None and self._models[i].nu > 7:
+                self._datas[i].ctrl[7] = gripper * 255.0 / 0.08
+            mj.mj_step(self._models[i], self._datas[i])
+
+    def sync_state_from(
+        self,
+        qpos: np.ndarray,
+        qvel: np.ndarray,
+        ctrl: np.ndarray | None = None,
+    ) -> None:
+        qpos = np.asarray(qpos, dtype=float)
+        qvel = np.asarray(qvel, dtype=float)
+        for i in range(self.num_particles):
+            nq = min(len(qpos), self._datas[i].qpos.size)
+            nv = min(len(qvel), self._datas[i].qvel.size)
+            self._datas[i].qpos[:nq] = qpos[:nq]
+            self._datas[i].qvel[:nv] = qvel[:nv]
+            if ctrl is not None:
+                nc = min(len(ctrl), self._datas[i].ctrl.size)
+                self._datas[i].ctrl[:nc] = ctrl[:nc]
+            else:
+                self._datas[i].ctrl[:min(7, len(qpos))] = qpos[:min(7, len(qpos))]
+
+    def read_torques(self) -> np.ndarray:
+        result = np.zeros((self.num_particles, 3), dtype=float)
+        for i in range(self.num_particles):
+            addr = self._torque_addresses[i]
+            if addr is not None:
+                raw = self._datas[i].sensordata[addr: addr + 3]
+                ee_id = self._ee_site_ids[i]
+                if ee_id != -1:
+                    rot = self._datas[i].site_xmat[ee_id].reshape(3, 3)
+                    result[i] = -(rot @ raw)
+                else:
+                    result[i] = -raw
+        return result
+
+    def read_forces(self) -> np.ndarray:
+        result = np.zeros((self.num_particles, 3), dtype=float)
+        for i in range(self.num_particles):
+            addr = self._force_addresses[i]
+            if addr is not None:
+                raw = self._datas[i].sensordata[addr: addr + 3]
+                ee_id = self._ee_site_ids[i]
+                if ee_id != -1:
+                    rot = self._datas[i].site_xmat[ee_id].reshape(3, 3)
+                    result[i] = -(rot @ raw)
+                else:
+                    result[i] = -raw
+        return result
+
+    def forward_all(self) -> None:
+        import mujoco as mj
+
+        for i in range(self.num_particles):
+            mj.mj_forward(self._models[i], self._datas[i])
+
+
+class _CpuParticleRobot:
+    """Lightweight per-particle view into a single CPU MuJoCo instance."""
+
+    def __init__(
+        self,
+        model: Any,
+        data: Any,
+        force_address: int | None,
+        torque_address: int | None,
+        ee_site_id: int,
+    ) -> None:
+        self.model = model
+        self.data = data
+        self.force_address = force_address
+        self.torque_address = torque_address
+        self.ee_site_id = ee_site_id
+
+    def get_torque_reads(self) -> np.ndarray:
+        if self.torque_address is None:
+            return np.zeros(3)
+        raw = self.data.sensordata[self.torque_address: self.torque_address + 3]
+        if self.ee_site_id != -1:
+            rot = self.data.site_xmat[self.ee_site_id].reshape(3, 3)
+            return -(rot @ raw)
+        return -raw
+
+    def get_force_reads(self) -> np.ndarray:
+        if self.force_address is None:
+            return np.zeros(3)
+        raw = self.data.sensordata[self.force_address: self.force_address + 3]
+        if self.ee_site_id != -1:
+            rot = self.data.site_xmat[self.ee_site_id].reshape(3, 3)
+            return -(rot @ raw)
+        return -raw

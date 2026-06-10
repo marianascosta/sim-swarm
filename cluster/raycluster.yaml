@@ -12,6 +12,7 @@ spec:
     serviceType: LoadBalancer
     rayStartParams:
       dashboard-host: "0.0.0.0"
+      ray-client-server-port: "10001"
       num-cpus: "0"
       num-gpus: "0"
       tracing-startup-hook: "pysimbay.tracing:setup_tracing"
@@ -59,6 +60,13 @@ spec:
               #   value: "0"
               # - name: GRPC_POLL_STRATEGY
               #   value: "poll"
+            resources:
+              requests:
+                cpu: "500m"
+                memory: "2Gi"
+              limits:
+                cpu: "2"
+                memory: "8Gi"
           - name: grafana-proxy
             image: alpine/socat:1.8.0.0
             args:
@@ -75,7 +83,8 @@ spec:
         # know the per-pod CPU shape to compute scale-up decisions. Without
         # this (or a container resources.limits.cpu) the autoscaler sidecar
         # crashes with "failed to detect `CPU` resources for group ...".
-        num-cpus: "16"
+        num-cpus: "8"
+        ray-client-server-port: "10001"
         tracing-startup-hook: "pysimbay.tracing:setup_tracing"
       template:
         spec:
@@ -92,7 +101,13 @@ spec:
                 - name: pysb-metrics
                   containerPort: 8000
               resources:
+                requests:
+                  cpu: "8"
+                  memory: "32Gi"
+                  nvidia.com/gpu: "1"
                 limits:
+                  cpu: "8"
+                  memory: "64Gi"
                   nvidia.com/gpu: "1"
               env:
                 - name: PYTHONPATH

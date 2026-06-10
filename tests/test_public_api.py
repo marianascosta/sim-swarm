@@ -6,6 +6,8 @@ import numpy as np
 import pysimbay.public_api as public_api
 from pysimbay import ParticleFilter
 from pysimbay import build_particle_filter
+from pysimbay.distributed_mass_filter import _runtime_env as mass_runtime_env
+from pysimbay.warp_particle_filter import _ray_runtime_env
 from pysimbay.warp_particle_filter import shard_sizes
 
 
@@ -24,6 +26,7 @@ class ConstantMeasurementModel:
 
 def make_filter(factory=ParticleFilter, *, headless=True, mujoco_backend="none", **kwargs):
     return factory(
+        robot=None,
         num_particles=8,
         limits=([0.0], [1.0]),
         object_props={},
@@ -82,7 +85,7 @@ class ParticleFilterPublicApiTest(unittest.TestCase):
     def test_mass_measurement_model_keeps_sigma_shortcut(self):
         model = public_api.MassMeasurementModel(sigma=0.2)
 
-        self.assertEqual(model.sensor, "mass_from_force")
+        self.assertEqual(model.sensor, "force_z")
         self.assertAlmostEqual(model.torque_std, 0.2)
 
     def test_distributed_execution_uses_internal_ray_filter(self):
@@ -108,6 +111,7 @@ class ParticleFilterPublicApiTest(unittest.TestCase):
         public_api.build_ray_warp_particle_filter = fake_build_ray_warp_particle_filter
         try:
             particle_filter = ParticleFilter(
+                robot=None,
                 num_particles=8,
                 limits=([0.0], [1.0]),
                 object_props={},
@@ -160,6 +164,7 @@ class ParticleFilterPublicApiTest(unittest.TestCase):
         public_api.DistributedMassFilter = FakeDistributedMassFilter
         try:
             particle_filter = ParticleFilter(
+                robot=None,
                 num_particles=8,
                 limits=([0.0], [1.0]),
                 object_props={},
@@ -210,5 +215,19 @@ class ParticleFilterPublicApiTest(unittest.TestCase):
             shard_sizes(0, 500)
         with self.assertRaisesRegex(ValueError, "PARTICLES_PER_ACTOR"):
             shard_sizes(1000, 0)
+
+    def test_mass_distributed_runtime_env_does_not_install_pip_by_default(self):
+        self.assertIsNone(mass_runtime_env(None))
+
+        runtime_env = mass_runtime_env({"env_vars": {"PYTHONUNBUFFERED": "1"}})
+
+        self.assertEqual(runtime_env, {"env_vars": {"PYTHONUNBUFFERED": "1"}})
+        self.assertNotIn("pip", runtime_env)
+
+    def test_warp_runtime_env_does_not_install_pip_by_default(self):
+        runtime_env = _ray_runtime_env({"working_dir": os.getcwd()})
+
+        self.assertNotIn("pip", runtime_env)
+        self.assertIn("py_modules", runtime_env)
 if __name__ == "__main__":
     unittest.main()
