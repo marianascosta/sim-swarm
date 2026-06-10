@@ -88,6 +88,17 @@ _RAY_WORKING_DIR_EXCLUDES = [
     "pysimbay",
 ]
 
+def shard_sizes(total: int, max_size: int) -> list[int]:
+    if total <= 0:
+        raise ValueError("NUM_PARTICLES must be positive")
+    if max_size <= 0:
+        raise ValueError("PARTICLES_PER_ACTOR must be positive")
+    shard_count = math.ceil(total / max_size)
+    sizes = [max_size] * shard_count
+    sizes[-1] = total - max_size * (shard_count - 1)
+    return sizes
+
+
 
 def build_warp_particle_filter(
     num_particles: int,
@@ -187,11 +198,10 @@ def build_ray_warp_particle_filter(
     except ValueError:
         pass
 
-    K = math.ceil(num_particles / particles_per_actor)
-    sizes = [particles_per_actor] * (K - 1) + [num_particles - (K - 1) * particles_per_actor]
+    sizes = shard_sizes(num_particles, particles_per_actor)
 
     _ray_log(
-        f"creating {K} Warp particle-filter actor(s) "
+        f"creating {len(sizes)} Warp particle-filter actor(s) "
         f"(sizes={sizes}, num_cpus_per_actor={num_cpus_per_actor}, "
         f"num_gpus_per_actor={num_gpus_per_actor}, device={device})",
     )
@@ -230,7 +240,7 @@ def build_ray_warp_particle_filter(
         )
 
         particle_filter = DistributedParticleFilter(ray, controller, owns_ray=owns_ray)
-    _ray_log(f"{K} actor(s) ready with {particle_filter.N} total particles")
+    _ray_log(f"{len(sizes)} actor(s) ready with {particle_filter.N} total particles")
     return particle_filter
 
 

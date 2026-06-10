@@ -113,13 +113,15 @@ Run the mass-estimation demo:
 uv run python demo/mass_estimation.py
 ```
 
-The demo uses the MuJoCo scene files copied into `demo/` and passes `demo/scene/scene.xml` to `ParticleFilter(...)`.
+The demo uses `ParticleFilter(...)` with `MassMotionModel` and `MassMeasurementModel`; distributed execution is selected through the public API, not by constructing backend-specific classes in the demo.
 
 ## Public API
 
-- `ParticleFilter(...)`: construct the public filter facade. `step()` records
-  each post-step estimate, and `get_history()` returns the arrays used for
-  plotting estimation history. Use `record_state()` only for extra checkpoints.
+- `ParticleFilter(...)`: construct the public filter facade. Users pass the
+  motion and measurement model interface once; the facade selects the local
+  implementation, the Ray/Warp implementation, or the internal distributed mass
+  implementation from `execution` / `PYSIMBAY_EXECUTION`, records each
+  post-step estimate, and exposes `get_history()` for plotting.
 - `build_particle_filter(...)`: compatibility wrapper returning `ParticleFilter`.
 - `build_warp_particle_filter(...)`: build a local Warp-backed filter.
 - `build_ray_warp_particle_filter(...)`: shard a Warp-backed filter across Ray
@@ -133,6 +135,25 @@ The demo uses the MuJoCo scene files copied into `demo/` and passes `demo/scene/
 - `start_metrics_server(...)`: start a Prometheus scrape endpoint for per-step
   particle-filter metrics.
 - `setup_tracing()`: Ray tracing startup hook for PySimbay method spans.
+
+Default distributed shard sizing is internal to `pysimbay` and uses
+`particles_per_actor=500` unless overridden by the constructor or
+`PYSIMBAY_PARTICLES_PER_ACTOR`:
+
+```python
+def shard_sizes(total: int, max_size: int) -> list[int]:
+    if total <= 0:
+        raise ValueError("NUM_PARTICLES must be positive")
+    if max_size <= 0:
+        raise ValueError("PARTICLES_PER_ACTOR must be positive")
+    shard_count = math.ceil(total / max_size)
+    sizes = [max_size] * shard_count
+    sizes[-1] = total - max_size * (shard_count - 1)
+    return sizes
+```
+
+For example, `num_particles=1200` and `particles_per_actor=500` creates
+`[500, 500, 200]`.
 
 ## Prometheus metrics
 

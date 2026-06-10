@@ -33,16 +33,25 @@ actor classes, is internal unless promoted in this document.
 
 `ParticleFilter(...)` must:
 
-- Construct the public local particle-filter facade from particle count, state
-  limits, object properties, timestep, MuJoCo model path, strategy objects or
-  strategy classes, ESS threshold, backend selection, and Warp sizing options.
+- Construct the public particle-filter facade from particle count, state limits,
+  object properties, timestep, MuJoCo model path, strategy objects or strategy
+  classes, ESS threshold, backend selection, execution selection, and Warp/Ray
+  sizing options.
+- Internally select the local `ParticleFilterRegularized` implementation for
+  local execution and the Ray-backed distributed facade for distributed
+  execution. Users should not need to import builder functions to switch
+  execution mode.
 - Provide `step`, `predict`, `update`, `resample`, `record_state`, `estimate`,
   `reset`, `update_internal_state`, and `get_history`.
 - Record one post-step history sample after each successful `step()` call.
 - Return history as plain Python dictionaries of NumPy arrays so callers can
   plot estimates without depending on private implementation classes.
 - Keep MuJoCo-native `container` and `simulation` access available for advanced
-  callers.
+  local callers.
+- Route supported mass model interfaces to the internal distributed mass
+  implementation when distributed execution is selected.
+- Reject distributed execution clearly when callers provide custom motion or
+  measurement models that no internal distributed implementation can run yet.
 
 `build_particle_filter(...)` must remain a keyword-compatible wrapper returning
 `ParticleFilter` for existing call sites.

@@ -6,9 +6,12 @@ from typing import Any
 
 import numpy as np
 
+from pysimbay.distributed_mass_filter import DistributedMassFilter
 from pysimbay.estimation.particle_filter import ParticleFilterRegularized
 from pysimbay.metrics import increment_input_events
 from pysimbay.warp_container import MujocoWarpSimulation
+from pysimbay.warp_measurement import ContactMeasurementModel
+from pysimbay.warp_motion import PositionMotionModel
 from pysimbay.warp_particle_filter import (
     DistributedParticleFilter,
     build_ray_warp_particle_filter,
@@ -70,21 +73,75 @@ class MassMotionModel:
 
 
 class MassMeasurementModel:
-    def __init__(self, sigma: float = 0.05) -> None:
-        self.sigma = sigma
+    def __init__(
+        self,
+        simulation: Any | None = None,
+        torque_std: float = 0.05,
+        sensor: str = "mass_from_force",
+        *,
+        sigma: float | None = None,
+    ) -> None:
+        self.simulation = simulation
+        self.torque_std = float(torque_std if sigma is None else sigma)
+        self.sigma = self.torque_std
+        self.sensor = sensor
 
     def compute_likelihoods(
         self,
         particles: np.ndarray,
         observation: dict,
     ) -> np.ndarray:
-        measured_mass = observation.get("mass", observation.get("measured_mass"))
+        if self.sensor == "mass_from_force":
+            simulated_measurements = np.asarray(particles[:, 0], dtype=float)
+        else:
+            if self.simulation is None:
+                raise ValueError(
+                    "a simulation is required for mass sensors other than "
+                    "'mass_from_force'"
+                )
+            simulated_measurements = np.asarray([
+                _mass_sensor_read(robot, self.sensor)
+                for robot in _simulation_robots(self.simulation)
+            ], dtype=float)
+
+        measured_mass = observation.get(
+            "measurement",
+            observation.get(
+                "torques",
+                observation.get("mass", observation.get("measured_mass")),
+            ),
+        )
         if measured_mass is None:
             return np.ones(particles.shape[0], dtype=float)
 
-        error = particles[:, 0] - float(measured_mass)
-        variance = max(self.sigma * self.sigma, 1e-12)
+        error = float(measured_mass) - simulated_measurements
+        variance = max(self.torque_std * self.torque_std, 1e-12)
         return np.exp(-0.5 * error * error / variance)
+
+
+def _simulation_robots(simulation: Any) -> list[Any]:
+    robots = getattr(simulation, "robots", None)
+    if robots is not None:
+        return list(robots)
+    robot = getattr(simulation, "warp_robot", simulation)
+    return [robot]
+
+
+def _mass_sensor_read(robot: Any, sensor: str) -> float:
+    if sensor == "mass_from_force":
+        return abs(float(robot.get_force_reads()[2])) / 9.80665
+    if sensor == "force_z":
+        return float(robot.get_force_reads()[2])
+    if sensor == "force_norm":
+        return float(np.linalg.norm(robot.get_force_reads()))
+    if sensor == "torque_y":
+        return float(robot.get_torque_reads()[1])
+    if sensor == "torque_norm":
+        return float(np.linalg.norm(robot.get_torque_reads()))
+    raise ValueError(
+        "sensor must be one of 'mass_from_force', 'force_z', 'force_norm', "
+        "'torque_y', or 'torque_norm'"
+    )
 
 
 
@@ -112,6 +169,12 @@ class ParticleFilter:
         naccdmax: int | None = None,
         ccd_iterations: int | None = None,
         device: str | None = None,
+        execution: str | None = None,
+        particles_per_actor: int | None = None,
+        num_gpus_per_actor: float | None = None,
+        num_cpus_per_actor: float | None = None,
+        ray_address: str | None = None,
+        runtime_env: dict[str, Any] | None = None,
     ) -> None:
         self._filter = _build_particle_filter(
             num_particles=num_particles,
@@ -134,6 +197,12 @@ class ParticleFilter:
             naccdmax=naccdmax,
             ccd_iterations=ccd_iterations,
             device=device,
+            execution=execution,
+            particles_per_actor=particles_per_actor,
+            num_gpus_per_actor=num_gpus_per_actor,
+            num_cpus_per_actor=num_cpus_per_actor,
+            ray_address=ray_address,
+            runtime_env=runtime_env,
         )
 
     def __getattr__(self, name: str) -> Any:
@@ -248,6 +317,12 @@ def build_particle_filter(
     naccdmax: int | None = None,
     ccd_iterations: int | None = None,
     device: str | None = None,
+    execution: str | None = None,
+    particles_per_actor: int | None = None,
+    num_gpus_per_actor: float | None = None,
+    num_cpus_per_actor: float | None = None,
+    ray_address: str | None = None,
+    runtime_env: dict[str, Any] | None = None,
 ) -> ParticleFilter:
     return ParticleFilter(
         num_particles=num_particles,
@@ -270,6 +345,12 @@ def build_particle_filter(
         naccdmax=naccdmax,
         ccd_iterations=ccd_iterations,
         device=device,
+        execution=execution,
+        particles_per_actor=particles_per_actor,
+        num_gpus_per_actor=num_gpus_per_actor,
+        num_cpus_per_actor=num_cpus_per_actor,
+        ray_address=ray_address,
+        runtime_env=runtime_env,
     )
 
 
@@ -295,23 +376,57 @@ def _build_particle_filter(
     naccdmax: int | None = None,
     ccd_iterations: int | None = None,
     device: str | None = None,
+    execution: str | None = None,
+    particles_per_actor: int | None = None,
+    num_gpus_per_actor: float | None = None,
+    num_cpus_per_actor: float | None = None,
+    ray_address: str | None = None,
+    runtime_env: dict[str, Any] | None = None,
 ) -> Any:
-    selected_execution = os.environ.get(PYSIMBAY_EXECUTION, "auto").lower()
-    if selected_execution == "auto":
-        if os.environ.get(PYSIMBAY_RAY_ADDRESS):
+    requested_execution = (
+        execution or os.environ.get(PYSIMBAY_EXECUTION, "auto")
+    ).lower()
+    selected_backend = mujoco_backend.lower()
+    if requested_execution == "auto":
+        ray_requested = bool(ray_address or os.environ.get(PYSIMBAY_RAY_ADDRESS))
+        if ray_requested and _can_build_distributed_filter(
+            selected_backend,
+            motion_model,
+            measurement_model,
+        ):
             selected_execution = "distributed"
         else:
             selected_execution = "local"
+    else:
+        selected_execution = requested_execution
 
-    selected_backend = mujoco_backend.lower()
     if device is None:
         selected_device = os.environ.get(PYSIMBAY_DEVICE, "cuda:0")
     else:
         selected_device = device
 
     if selected_execution == "distributed":
-        raise ValueError(
-            "distributed execution does not support user-supplied models yet"
+        return _build_distributed_particle_filter(
+            num_particles=num_particles,
+            limits=limits,
+            object_props=object_props,
+            dt=dt,
+            ess_threshold=ess_threshold,
+            mujoco_backend=selected_backend,
+            motion_model=motion_model,
+            measurement_model=measurement_model,
+            nconmax=nconmax,
+            njmax=njmax,
+            nccdmax=nccdmax,
+            naccdmax=naccdmax,
+            ccd_iterations=ccd_iterations,
+            device=selected_device,
+            headless=headless,
+            particles_per_actor=particles_per_actor,
+            num_gpus_per_actor=num_gpus_per_actor,
+            num_cpus_per_actor=num_cpus_per_actor,
+            ray_address=ray_address,
+            runtime_env=runtime_env,
         )
 
     if selected_execution != "local":
@@ -365,8 +480,155 @@ def _build_particle_filter(
 
     return particle_filter
 
+
+def _build_distributed_particle_filter(
+    *,
+    num_particles: int,
+    limits: tuple[Any, Any],
+    object_props: dict[str, Any],
+    dt: float,
+    ess_threshold: float,
+    mujoco_backend: str,
+    motion_model: Any,
+    measurement_model: Any,
+    nconmax: int | None,
+    njmax: int | None,
+    nccdmax: int | None,
+    naccdmax: int | None,
+    ccd_iterations: int | None,
+    device: str | None,
+    headless: bool,
+    particles_per_actor: int | None,
+    num_gpus_per_actor: float | None,
+    num_cpus_per_actor: float | None,
+    ray_address: str | None,
+    runtime_env: dict[str, Any] | None,
+) -> DistributedParticleFilter:
+    if _can_build_distributed_mass_filter(motion_model, measurement_model):
+        return DistributedMassFilter(
+            num_particles=num_particles,
+            limits=limits,
+            motion_model=_build_model(motion_model, None),
+            measurement_model=_build_model(measurement_model, None),
+            ess_threshold=ess_threshold,
+            particles_per_actor=_env_int(
+                PYSIMBAY_PARTICLES_PER_ACTOR,
+                particles_per_actor,
+                default=500,
+            ),
+            num_cpus_per_actor=_env_float(
+                PYSIMBAY_NUM_CPUS_PER_ACTOR,
+                num_cpus_per_actor,
+                default=1.0,
+            ),
+            ray_address=ray_address or os.environ.get(PYSIMBAY_RAY_ADDRESS),
+            runtime_env=runtime_env,
+            headless=headless,
+        )
+
+    if mujoco_backend != "warp":
+        raise ValueError("distributed execution requires mujoco_backend='warp'")
+
+    if not _is_default_distributed_model(motion_model, PositionMotionModel):
+        raise ValueError(
+            "distributed execution currently supports the built-in "
+            "PositionMotionModel only; use execution='local' for custom "
+            "motion models"
+        )
+    if not _is_default_distributed_model(measurement_model, ContactMeasurementModel):
+        raise ValueError(
+            "distributed execution currently supports the built-in "
+            "ContactMeasurementModel only; use execution='local' for custom "
+            "measurement models"
+        )
+
+    return build_ray_warp_particle_filter(
+        num_particles=num_particles,
+        limits=limits,
+        object_props=object_props,
+        dt=dt,
+        ess_threshold=ess_threshold,
+        nconmax=nconmax,
+        njmax=njmax,
+        nccdmax=nccdmax,
+        naccdmax=naccdmax,
+        ccd_iterations=ccd_iterations,
+        device=device,
+        particles_per_actor=_env_int(
+            PYSIMBAY_PARTICLES_PER_ACTOR,
+            particles_per_actor,
+            default=500,
+        ),
+        num_gpus_per_actor=_env_float(
+            PYSIMBAY_NUM_GPUS_PER_ACTOR,
+            num_gpus_per_actor,
+            default=0.25,
+        ),
+        num_cpus_per_actor=_env_float(
+            PYSIMBAY_NUM_CPUS_PER_ACTOR,
+            num_cpus_per_actor,
+            default=1.0,
+        ),
+        ray_address=ray_address or os.environ.get(PYSIMBAY_RAY_ADDRESS),
+        runtime_env=runtime_env,
+    )
+
+
+
+def _can_build_distributed_filter(
+    mujoco_backend: str,
+    motion_model: Any,
+    measurement_model: Any,
+) -> bool:
+    return _can_build_distributed_mass_filter(
+        motion_model,
+        measurement_model,
+    ) or (
+        mujoco_backend == "warp"
+        and _is_model(motion_model, PositionMotionModel, allow_none=True)
+        and _is_model(measurement_model, ContactMeasurementModel, allow_none=True)
+    )
+
+
+def _is_default_distributed_model(model: Any, model_type: type) -> bool:
+    return _is_model(model, model_type, allow_none=True)
+
+
+def _can_build_distributed_mass_filter(
+    motion_model: Any,
+    measurement_model: Any,
+) -> bool:
+    return _is_model(motion_model, MassMotionModel) and _is_model(
+        measurement_model,
+        MassMeasurementModel,
+    )
+
+
+def _is_model(model: Any, model_type: type, *, allow_none: bool = False) -> bool:
+    if allow_none and model is None:
+        return True
+    if model is model_type:
+        return True
+    if isinstance(model, type):
+        return issubclass(model, model_type)
+    return isinstance(model, model_type)
+
+
+def _env_int(name: str, value: int | None, *, default: int) -> int:
+    if value is not None:
+        return int(value)
+    return int(os.environ.get(name, default))
+
+
+def _env_float(name: str, value: float | None, *, default: float) -> float:
+    if value is not None:
+        return float(value)
+    return float(os.environ.get(name, default))
+
 def _build_model(model: Any, simulation: Any | None, **kwargs: Any) -> Any:
-    if hasattr(model, "propagate") or hasattr(model, "compute_likelihoods"):
+    if not isinstance(model, type) and (
+        hasattr(model, "propagate") or hasattr(model, "compute_likelihoods")
+    ):
         return model
 
     if not callable(model):
