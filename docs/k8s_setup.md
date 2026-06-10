@@ -384,6 +384,7 @@ The node can't pull the Docker image. Check your internet connection, or if imag
 
 **GPU not visible in pods**
 Make sure `nvidia-ctk runtime configure --runtime=containerd` was run and `containerd` and `k3s` were restarted afterward. Verify with `kubectl describe node <gpu-node> | grep nvidia`.
+Also check the sate of `kubectl logs -n nvidia-device-plugin daemonset/nvdp-nvidia-device-plugin` is valid. Check `nvidia-smi` is working on the node.
 
 **Port-forward disconnects**
 This is normal for long-running sessions. Re-run the `kubectl port-forward` command. For production use, consider exposing the service via a `LoadBalancer` or `Ingress` instead.

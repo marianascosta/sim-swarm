@@ -59,17 +59,24 @@ class MassMotionModel:
         self.simulation = simulation
 
     def propagate(self, particles: np.ndarray, control_input: dict) -> np.ndarray:
+        if self.simulation is None:
+            return particles
+
+        robot = getattr(self.simulation, "warp_robot", self.simulation)
+        if "gripper" in control_input and hasattr(robot, "move_gripper"):
+            robot.move_gripper(float(control_input["gripper"]))
+        if "joints" in control_input and hasattr(robot, "move_joints"):
+            robot.move_joints(np.asarray(control_input["joints"], dtype=float))
         return particles
 
     def change_internal_state(self, particles: np.ndarray, real_state: dict) -> None:
         if self.simulation is None:
             return
 
-        mass = float(np.average(particles[:, 0]))
         robot = getattr(self.simulation, "warp_robot", self.simulation)
-        model = getattr(robot, "model", None)
-        if model is not None and hasattr(model, "body_mass"):
-            model.body_mass[:] = mass
+        set_masses = getattr(robot, "set_body_masses_from_particles", None)
+        if set_masses is not None:
+            set_masses("object", np.asarray(particles)[:, 0])
 
 
 class MassMeasurementModel:
@@ -102,10 +109,23 @@ class MassMeasurementModel:
                     "a simulation is required for mass sensors other than "
                     "'mass_from_force', 'force_z', and 'force_norm'"
                 )
-            simulated_measurements = np.asarray([
-                _mass_sensor_read(robot, self.sensor)
-                for robot in _simulation_robots(self.simulation)
-            ], dtype=float)
+            if self.sensor == "torque_norm" and hasattr(self.simulation, "warp_data"):
+                simulated_measurements = _warp_torque_norms(self.simulation)
+            else:
+                simulated_measurements = np.asarray([
+                    _mass_sensor_read(robot, self.sensor)
+                    for robot in _simulation_robots(self.simulation)
+                ], dtype=float)
+
+        simulated_measurements = np.asarray(
+            simulated_measurements, dtype=float
+        ).reshape(-1)
+        if simulated_measurements.shape != (particles.shape[0],):
+            raise ValueError(
+                f"MassMeasurementModel sensor {self.sensor!r} produced "
+                f"{simulated_measurements.shape[0]} measurements for "
+                f"{particles.shape[0]} particles"
+            )
 
         measured_mass = observation.get(
             "measurement",
@@ -128,6 +148,19 @@ def _simulation_robots(simulation: Any) -> list[Any]:
         return list(robots)
     robot = getattr(simulation, "warp_robot", simulation)
     return [robot]
+
+
+def _warp_torque_norms(simulation: Any) -> np.ndarray:
+    robot = getattr(simulation, "warp_robot", simulation)
+    address = getattr(robot, "torque_address", None)
+    sensor_id = getattr(robot, "torque_sensor_id", -1)
+    if address is None or sensor_id == -1:
+        raise ValueError("hand_torque sensor is required for torque_norm measurements")
+
+    dim = int(robot.model.sensor_dim[sensor_id])
+    sensordata = simulation.warp_data.sensordata.numpy()
+    torques = sensordata[:, int(address): int(address) + dim]
+    return np.linalg.norm(torques, axis=1)
 
 
 def _mass_sensor_read(robot: Any, sensor: str) -> float:
@@ -299,11 +332,14 @@ class ParticleFilter:
         sensor_bias: float = 0.0,
     ) -> None:
         sensor = getattr(self._filter.measurement_model, "sensor", "mass_from_force")
+        needs_sim_sync = sensor not in _ANALYTICAL_SENSORS
         rng = np.random.default_rng()
         for control in trajectory:
             if hasattr(robot, "sync_host"):
                 robot.sync_host()
             state = {"qpos": robot.data.qpos.copy(), "qvel": robot.data.qvel.copy()}
+            if needs_sim_sync:
+                self.update_internal_state(state)
             raw = _mass_sensor_read(robot, sensor)
             if noise_std:
                 raw += float(rng.normal(0, noise_std))
@@ -457,7 +493,8 @@ def _build_particle_filter(
         raise ValueError(f"unsupported execution mode: {selected_execution!r}")
 
     simulation = None
-    if selected_backend == "warp":
+    needs_sim = selected_backend == "warp" or _measurement_needs_simulation(measurement_model)
+    if needs_sim:
         simulation = MujocoWarpSimulation(
             num_particles=num_particles,
             props=object_props,
@@ -486,6 +523,10 @@ def _build_particle_filter(
         torque_sensor_name=torque_sensor_name,
         ee_site_name=ee_site_name,
     )
+    if simulation is not None and getattr(motion_model, "simulation", None) is None:
+        motion_model.simulation = simulation
+    if simulation is not None and getattr(measurement_model, "simulation", None) is None:
+        measurement_model.simulation = simulation
 
     particle_filter = ParticleFilterRegularized(
         num_particles=num_particles,
@@ -597,6 +638,16 @@ def _build_distributed_particle_filter(
         runtime_env=runtime_env,
     )
 
+
+
+_ANALYTICAL_SENSORS = frozenset({"mass_from_force", "force_z", "force_norm"})
+
+
+def _measurement_needs_simulation(model: Any) -> bool:
+    sensor = getattr(model, "sensor", None)
+    if sensor is None:
+        return False
+    return sensor not in _ANALYTICAL_SENSORS
 
 
 def _can_build_distributed_filter(

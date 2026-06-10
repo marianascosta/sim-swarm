@@ -49,7 +49,7 @@ MIN_MASS = float(os.environ.get("MIN_MASS", "0.800"))
 MAX_MASS = float(os.environ.get("MAX_MASS", "2.400"))
 TORQUE_NOISE_STD = float(os.environ.get("TORQUE_NOISE_STD", "0.30"))
 MASS_TORQUE_STD = float(os.environ.get("MASS_TORQUE_STD", str(max(TORQUE_NOISE_STD, 0.12))))
-MASS_SENSOR = os.environ.get("MASS_SENSOR", "force_z")
+MASS_SENSOR = os.environ.get("MASS_SENSOR", "torque_norm")
 CALIBRATE_TORQUE_OFFSET = os.environ.get(
     "CALIBRATE_TORQUE_OFFSET", "true"
 ).lower() not in {"0", "false", "no", "off"}

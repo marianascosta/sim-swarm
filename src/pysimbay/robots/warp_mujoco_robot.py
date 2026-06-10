@@ -102,6 +102,7 @@ class MujocoWarpRobot(BaseRobot):
             self.model.opt.ccd_iterations = int(ccd_iterations)
 
         self.warp_model = mjw.put_model(self.model)
+        self._base_body_mass = self.model.body_mass.astype(np.float32, copy=True)
         self.warp_data = mjw.put_data(
             self.model,
             self.data,
@@ -205,6 +206,30 @@ class MujocoWarpRobot(BaseRobot):
         self.sync_host()
         local_force = self._sensor_read(self.force_address)
         return -(self._site_rotation() @ local_force)
+
+    def set_body_masses_from_particles(
+        self,
+        object_body_name: str,
+        particle_masses: NDArray[np.float64],
+    ) -> None:
+        body_id = mujoco.mj_name2id(
+            self.model, mujoco.mjtObj.mjOBJ_BODY, object_body_name
+        )
+        if body_id == -1:
+            raise ValueError(f"Body {object_body_name!r} not found in the MuJoCo model")
+
+        masses = np.asarray(particle_masses, dtype=np.float32).reshape(-1)
+        if masses.shape[0] != self.nworld:
+            raise ValueError(
+                f"expected {self.nworld} particle masses, got {masses.shape[0]}"
+            )
+
+        body_mass = np.tile(self._base_body_mass[None, :], (self.nworld, 1))
+        body_mass[:, body_id] = masses
+        self.warp_model.body_mass = wp.array(body_mass, dtype=wp.float32)
+        mjw.set_const(self.warp_model, self.warp_data)
+        mjw.forward(self.warp_model, self.warp_data)
+        self.mark_host_dirty()
 
     def sync(self) -> None:
         if self.viewer is not None:
