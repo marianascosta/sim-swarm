@@ -91,13 +91,16 @@ class MassMeasurementModel:
         particles: np.ndarray,
         observation: dict,
     ) -> np.ndarray:
+        _G = 9.80665
         if self.sensor == "mass_from_force":
             simulated_measurements = np.asarray(particles[:, 0], dtype=float)
+        elif self.sensor in ("force_z", "force_norm") and self.simulation is None:
+            simulated_measurements = np.asarray(particles[:, 0], dtype=float) * _G
         else:
             if self.simulation is None:
                 raise ValueError(
                     "a simulation is required for mass sensors other than "
-                    "'mass_from_force'"
+                    "'mass_from_force', 'force_z', and 'force_norm'"
                 )
             simulated_measurements = np.asarray([
                 _mass_sensor_read(robot, self.sensor)
@@ -285,6 +288,27 @@ class ParticleFilter:
 
     def reset(self, state: dict[str, Any]) -> None:
         self._filter.reset(state)
+
+    def run(
+        self,
+        robot: Any,
+        trajectory: list[dict[str, Any]],
+        *,
+        noise_std: float = 0.0,
+        torque_offset: float = 0.0,
+        sensor_bias: float = 0.0,
+    ) -> None:
+        sensor = getattr(self._filter.measurement_model, "sensor", "mass_from_force")
+        rng = np.random.default_rng()
+        for control in trajectory:
+            if hasattr(robot, "sync_host"):
+                robot.sync_host()
+            state = {"qpos": robot.data.qpos.copy(), "qvel": robot.data.qvel.copy()}
+            raw = _mass_sensor_read(robot, sensor)
+            if noise_std:
+                raw += float(rng.normal(0, noise_std))
+            observation = {"measurement": raw + torque_offset - sensor_bias}
+            self.step(control, observation, state)
 
     def get_history(self) -> dict[str, list[np.ndarray]]:
         return self._filter.get_history()
