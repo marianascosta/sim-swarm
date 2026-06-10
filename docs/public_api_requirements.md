@@ -8,6 +8,8 @@ private implementation details.
 
 The top-level `pysimbay` package should expose the stable user-facing API:
 
+- `ParticleFilter`
+- `build_particle_filter`
 - `build_warp_particle_filter`
 - `build_ray_warp_particle_filter`
 - `RayWarpParticleFilter`
@@ -26,6 +28,24 @@ The top-level `pysimbay` package should expose the stable user-facing API:
 
 Everything named with a leading underscore, including Ray controller and shard
 actor classes, is internal unless promoted in this document.
+
+## Public Filter Requirements
+
+`ParticleFilter(...)` must:
+
+- Construct the public local particle-filter facade from particle count, state
+  limits, object properties, timestep, MuJoCo model path, strategy objects or
+  strategy classes, ESS threshold, backend selection, and Warp sizing options.
+- Provide `step`, `predict`, `update`, `resample`, `record_state`, `estimate`,
+  `reset`, `update_internal_state`, and `get_history`.
+- Record one post-step history sample after each successful `step()` call.
+- Return history as plain Python dictionaries of NumPy arrays so callers can
+  plot estimates without depending on private implementation classes.
+- Keep MuJoCo-native `container` and `simulation` access available for advanced
+  callers.
+
+`build_particle_filter(...)` must remain a keyword-compatible wrapper returning
+`ParticleFilter` for existing call sites.
 
 ## Builder Requirements
 
@@ -213,7 +233,8 @@ Implementations must return arrays aligned with the incoming particle order.
 
 ## Compatibility Requirements
 
-- Public functions should keep keyword-compatible signatures unless a versioned
+- Public functions and compatibility builders should keep keyword-compatible
+  signatures unless a versioned
   migration is documented.
 - Public return types should stay NumPy/Python data structures rather than
   forcing callers to depend on private actor or Warp internals.

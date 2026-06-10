@@ -1,8 +1,17 @@
 classDiagram
 direction LR
 
+class PublicParticleFilter {
+    <<Facade>>
+    +step()
+    +record_state()
+    +estimate()
+    +get_history()
+}
+
 class WarpParticleFilterFactories {
     <<factory>>
+    +build_particle_filter()
     +build_warp_particle_filter()
     +build_ray_warp_particle_filter()
 }
@@ -61,7 +70,8 @@ class MujocoWarpRobot {
     +sync_host()
 }
 
-WarpParticleFilterFactories ..> ParticleFilterRegularized : local
+PublicParticleFilter ..> ParticleFilterRegularized : delegates
+WarpParticleFilterFactories ..> PublicParticleFilter : compatibility
 WarpParticleFilterFactories ..> RayWarpParticleFilter : distributed
 
 ParticleFilterRegularized o-- BaseMotionModel

@@ -15,7 +15,6 @@ from pysimbay.warp_particle_filter import (
 )
 
 
-ParticleFilter = ParticleFilterRegularized
 
 PYSIMBAY_EXECUTION = "PYSIMBAY_EXECUTION"
 PYSIMBAY_RAY_ADDRESS = "PYSIMBAY_RAY_ADDRESS"
@@ -88,7 +87,193 @@ class MassMeasurementModel:
         return np.exp(-0.5 * error * error / variance)
 
 
+
+class ParticleFilter:
+    def __init__(
+        self,
+        *,
+        num_particles: int,
+        limits: tuple[Any, Any],
+        object_props: dict[str, Any],
+        dt: float,
+        mujoco_model: str,
+        motion_model: Any,
+        measurement_model: Any,
+        ess_threshold: float = 0.5,
+        mujoco_backend: str = "warp",
+        headless: bool = True,
+        object_body_name: str = "object",
+        force_sensor_name: str = "hand_force",
+        torque_sensor_name: str = "hand_torque",
+        ee_site_name: str = "pinch_site",
+        nconmax: int | None = None,
+        njmax: int | None = None,
+        nccdmax: int | None = None,
+        naccdmax: int | None = None,
+        ccd_iterations: int | None = None,
+        device: str | None = None,
+    ) -> None:
+        self._filter = _build_particle_filter(
+            num_particles=num_particles,
+            limits=limits,
+            object_props=object_props,
+            dt=dt,
+            mujoco_model=mujoco_model,
+            motion_model=motion_model,
+            measurement_model=measurement_model,
+            ess_threshold=ess_threshold,
+            mujoco_backend=mujoco_backend,
+            headless=headless,
+            object_body_name=object_body_name,
+            force_sensor_name=force_sensor_name,
+            torque_sensor_name=torque_sensor_name,
+            ee_site_name=ee_site_name,
+            nconmax=nconmax,
+            njmax=njmax,
+            nccdmax=nccdmax,
+            naccdmax=naccdmax,
+            ccd_iterations=ccd_iterations,
+            device=device,
+        )
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._filter, name)
+
+    @property
+    def N(self) -> int:
+        return self._filter.N
+
+    @property
+    def particles(self) -> np.ndarray:
+        return self._filter.particles
+
+    @particles.setter
+    def particles(self, value: np.ndarray) -> None:
+        self._filter.particles = value
+
+    @property
+    def weights(self) -> np.ndarray:
+        return self._filter.weights
+
+    @weights.setter
+    def weights(self, value: np.ndarray) -> None:
+        self._filter.weights = value
+
+    @property
+    def history(self) -> dict[str, list[np.ndarray]]:
+        return self.get_history()
+
+    @property
+    def latest_step_metrics(self) -> Any:
+        return self._filter.latest_step_metrics
+
+    @property
+    def headless(self) -> bool:
+        return bool(getattr(self._filter, "headless", True))
+
+    @headless.setter
+    def headless(self, value: bool) -> None:
+        selected = bool(value)
+        self._filter.headless = selected
+        simulation = getattr(self._filter, "simulation", None)
+        if simulation is not None:
+            simulation.headless = selected
+
+    @property
+    def container(self) -> Any:
+        return getattr(self._filter, "container", None)
+
+    @property
+    def simulation(self) -> Any:
+        return getattr(self._filter, "simulation", None)
+
+    def update_internal_state(self, state: dict[str, Any]) -> None:
+        self._filter.update_internal_state(state)
+
+    def predict(self, control_input: dict[str, Any]) -> None:
+        self._filter.predict(control_input)
+
+    def update(self, observation: dict[str, Any]) -> None:
+        self._filter.update(observation)
+
+    def resample(self, current_state: dict[str, Any]) -> bool:
+        return self._filter.resample(current_state)
+
+    def step(
+        self,
+        control_input: dict[str, Any],
+        observation: dict[str, Any],
+        current_state: dict[str, Any],
+    ) -> None:
+        self._filter.step(control_input, observation, current_state)
+        self._filter.record_state()
+
+    def record_state(self) -> None:
+        self._filter.record_state()
+
+    def estimate(self) -> np.ndarray:
+        return self._filter.estimate()
+
+    def reset(self, state: dict[str, Any]) -> None:
+        self._filter.reset(state)
+
+    def get_history(self) -> dict[str, list[np.ndarray]]:
+        return self._filter.get_history()
+
+    def close(self) -> None:
+        close = getattr(self._filter, "close", None)
+        if close is not None:
+            close()
+
+
 def build_particle_filter(
+    *,
+    num_particles: int,
+    limits: tuple[Any, Any],
+    object_props: dict[str, Any],
+    dt: float,
+    mujoco_model: str,
+    motion_model: Any,
+    measurement_model: Any,
+    ess_threshold: float = 0.5,
+    mujoco_backend: str = "warp",
+    headless: bool = True,
+    object_body_name: str = "object",
+    force_sensor_name: str = "hand_force",
+    torque_sensor_name: str = "hand_torque",
+    ee_site_name: str = "pinch_site",
+    nconmax: int | None = None,
+    njmax: int | None = None,
+    nccdmax: int | None = None,
+    naccdmax: int | None = None,
+    ccd_iterations: int | None = None,
+    device: str | None = None,
+) -> ParticleFilter:
+    return ParticleFilter(
+        num_particles=num_particles,
+        limits=limits,
+        object_props=object_props,
+        dt=dt,
+        mujoco_model=mujoco_model,
+        motion_model=motion_model,
+        measurement_model=measurement_model,
+        ess_threshold=ess_threshold,
+        mujoco_backend=mujoco_backend,
+        headless=headless,
+        object_body_name=object_body_name,
+        force_sensor_name=force_sensor_name,
+        torque_sensor_name=torque_sensor_name,
+        ee_site_name=ee_site_name,
+        nconmax=nconmax,
+        njmax=njmax,
+        nccdmax=nccdmax,
+        naccdmax=naccdmax,
+        ccd_iterations=ccd_iterations,
+        device=device,
+    )
+
+
+def _build_particle_filter(
     *,
     num_particles: int,
     limits: tuple[Any, Any],
@@ -179,7 +364,6 @@ def build_particle_filter(
         particle_filter.simulation = simulation
 
     return particle_filter
-
 
 def _build_model(model: Any, simulation: Any | None, **kwargs: Any) -> Any:
     if hasattr(model, "propagate") or hasattr(model, "compute_likelihoods"):
