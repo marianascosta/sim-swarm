@@ -5,8 +5,9 @@ import numpy as np
 
 from pysimbay.estimation.measurement import BaseMeasurementModel
 from pysimbay.estimation.motion import BaseMotionModel
-from pysimbay.metrics import build_step_snapshot
-from pysimbay.metrics import record_step_metrics
+from pysimbay.diagnostics import build_step_snapshot
+from pysimbay.diagnostics import record_step_metrics
+from pysimbay.metrics import elapsed_ms
 from pysimbay.tracing import trace_methods
 
 Bounds = float | np.ndarray
@@ -51,7 +52,7 @@ class ParticleFilterRegularized:
         self.weights = np.ones(self.N) / self.N
         self.motion_model.change_internal_state(self.particles, state)
 
-    def update_internal_state(self, initial_state: dict) -> None:
+    def state_update(self, initial_state: dict) -> None:
         self.motion_model.change_internal_state(self.particles, initial_state)
 
     def get_history(self) -> dict[str, list[np.ndarray]]:
@@ -158,22 +159,22 @@ class ParticleFilterRegularized:
         try:
             phase_started = time.perf_counter()
             self.predict(control_input)
-            predict_time_ms = _elapsed_ms(phase_started)
+            predict_time_ms = elapsed_ms(phase_started)
 
             phase_started = time.perf_counter()
             likelihoods = self.measurement_model.compute_likelihoods(
                 self.particles,
                 observation,
             )
-            likelihood_time_ms = _elapsed_ms(phase_started)
+            likelihood_time_ms = elapsed_ms(phase_started)
 
             phase_started = time.perf_counter()
             extinction_reset = self._apply_likelihoods(likelihoods, observation)
-            normalize_time_ms = _elapsed_ms(phase_started)
+            normalize_time_ms = elapsed_ms(phase_started)
 
             phase_started = time.perf_counter()
             resampled = self.resample(current_state)
-            resample_time_ms = _elapsed_ms(phase_started)
+            resample_time_ms = elapsed_ms(phase_started)
 
             sync_count, state_sync_time_ms = _consume_sync_metrics(self)
             self.latest_step_metrics = build_step_snapshot(
@@ -183,7 +184,7 @@ class ParticleFilterRegularized:
                 particles=self.particles,
                 weights=self.weights,
                 likelihoods=likelihoods,
-                step_time_ms=_elapsed_ms(started),
+                step_time_ms=elapsed_ms(started),
                 predict_time_ms=predict_time_ms,
                 likelihood_time_ms=likelihood_time_ms,
                 normalize_time_ms=normalize_time_ms,
@@ -205,7 +206,7 @@ class ParticleFilterRegularized:
                 particles=self.particles,
                 weights=self.weights,
                 likelihoods=likelihoods,
-                step_time_ms=_elapsed_ms(started),
+                step_time_ms=elapsed_ms(started),
                 predict_time_ms=predict_time_ms,
                 likelihood_time_ms=likelihood_time_ms,
                 normalize_time_ms=normalize_time_ms,
@@ -223,10 +224,6 @@ class ParticleFilterRegularized:
         self.history['particles'].append(self.particles.copy())
         self.history['estimates'].append(self.estimate())
         self.history['weights'].append(self.weights.copy())
-
-
-def _elapsed_ms(started: float) -> float:
-    return (time.perf_counter() - started) * 1000.0
 
 
 def _backend_name(particle_filter: ParticleFilterRegularized) -> str:

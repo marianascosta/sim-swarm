@@ -18,6 +18,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from pysimbay.logging import setup_logging
 try:
     from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (
         OTLPSpanExporter as OTLPGrpcSpanExporter,
@@ -55,6 +56,7 @@ _CONFIGURED = False
 def setup_tracing() -> None:
     global _CONFIGURED
     _disable_ray_tracing_helper()
+    setup_logging()
     if _CONFIGURED:
         logger.debug("PySimbay OpenTelemetry tracing already configured")
         return
@@ -98,11 +100,25 @@ def setup_tracing() -> None:
                 exporter = _build_span_exporter(endpoint=endpoint, protocol=protocol)
             if exporter is not None:
                 provider.add_span_processor(BatchSpanProcessor(exporter))
+                _log_tracing_setup(
+                    "tracing health status=healthy exporter=enabled endpoint=%s protocol=%s service_name=%s pid=%s",
+                    endpoint,
+                    protocol,
+                    service_name,
+                    os.getpid(),
+                )
             else:
                 _log_tracing_setup(
                     "Skipping PySimbay OTLP export in this process "
                     "(endpoint=%s is Kubernetes-local)",
                     endpoint,
+                )
+                _log_tracing_setup(
+                    "tracing health status=degraded exporter=disabled endpoint=%s protocol=%s service_name=%s pid=%s",
+                    endpoint,
+                    protocol,
+                    service_name,
+                    os.getpid(),
                 )
             trace.set_tracer_provider(provider)
             _disable_ray_tracing_helper()
@@ -188,8 +204,18 @@ def flush_tracing() -> None:
         if force_flush:
             _log_tracing_setup("Flushing PySimbay OpenTelemetry traces")
             force_flush(timeout_millis=5000)
+            _log_tracing_setup(
+                "tracing health status=healthy flush=completed provider=%s pid=%s",
+                type(provider).__name__,
+                os.getpid(),
+            )
     except Exception:
         logger.exception("Failed to flush PySimbay OpenTelemetry tracing")
+        _log_tracing_setup(
+            "tracing health status=unhealthy flush=failed provider=%s pid=%s",
+            type(provider).__name__,
+            os.getpid(),
+        )
         print(
             "[pysimbay.tracing] Failed to flush OpenTelemetry tracing",
             file=sys.stderr,

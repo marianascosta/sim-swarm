@@ -71,14 +71,14 @@ def run_estimation(
     particle_filter = build_filter(robot=robot, scene=scene, backend=backend)
 
     initial_state = adapter.initial_state(robot)
-    particle_filter.update_internal_state(initial_state)
+    particle_filter.state_update(initial_state)
     particle_filter.record_state()
 
     for step in trajectory.steps:
         state = dict(step.state) if step.state is not None else adapter.initial_state(robot)
         should_sync = getattr(adapter, "should_sync_before_step", None)
         if should_sync is not None and should_sync():
-            particle_filter.update_internal_state(state)
+            particle_filter.state_update(state)
         particle_filter.step(
             adapter.control(step),
             adapter.observe(robot, step),

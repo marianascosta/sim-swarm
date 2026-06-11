@@ -1,17 +1,26 @@
 from __future__ import annotations
 
+import logging
 import os
+import time
 from typing import Any
 
 import numpy as np
 import ray
 
+from pysimbay.diagnostics import build_step_snapshot
+from pysimbay.diagnostics import record_step_metrics
+from pysimbay.logging import setup_logging
+from pysimbay.metrics import elapsed_ms
+from pysimbay.tracing import trace_methods
 from pysimbay.warp_particle_filter import shard_sizes
 
+logger = logging.getLogger(__name__)
 
 PYSIMBAY_RNG_SEED = "PYSIMBAY_RNG_SEED"
 
 
+@trace_methods
 class DistributedMassFilter:
     """Ray-backed particle filter for direct mass-observation models."""
 
@@ -33,6 +42,10 @@ class DistributedMassFilter:
         self._ray = ray
         self._owns_ray = False
         if not self._ray.is_initialized():
+            logger.info(
+                "initializing Ray connection address=%s",
+                ray_address or "local",
+            )
             self._ray.init(
                 address=ray_address,
                 ignore_reinit_error=True,
@@ -46,6 +59,11 @@ class DistributedMassFilter:
         self.ess_threshold_ratio = float(ess_threshold)
         self.headless = bool(headless)
         self.latest_step_metrics = None
+        self.step_index = 0
+        self.error_count = 0
+        self._particles_per_actor = int(particles_per_actor)
+        self._last_likelihoods: np.ndarray = np.array([], dtype=float)
+        self._last_extinction_reset: bool = False
 
         seed = _rng_seed(rng_seed)
         self._rng = np.random.default_rng(seed)
@@ -65,11 +83,23 @@ class DistributedMassFilter:
         }
         self._sizes = shard_sizes(self.N, int(particles_per_actor))
 
+        logger.info(
+            "creating %d mass shard actor(s) sizes=%s "
+            "num_cpus_per_actor=%s",
+            len(self._sizes),
+            self._sizes,
+            num_cpus_per_actor,
+        )
         actor_cls = self._ray.remote(num_cpus=num_cpus_per_actor)(_MassParticleShard)
         self._actors = []
         offset = 0
-        for size in self._sizes:
+        for index, size in enumerate(self._sizes):
             next_offset = offset + size
+            logger.info(
+                "launching mass shard actor index=%d num_particles=%d",
+                index,
+                size,
+            )
             self._actors.append(
                 actor_cls.remote(
                     self.particles[offset:next_offset],
@@ -79,6 +109,11 @@ class DistributedMassFilter:
             )
             offset = next_offset
         self._wait_for_actor_startup()
+        logger.info(
+            "%d mass shard actor(s) ready total_particles=%d",
+            len(self._actors),
+            self.N,
+        )
 
     @property
     def num_shards(self) -> int:
@@ -101,30 +136,40 @@ class DistributedMassFilter:
                 f"available_resources={available}; cluster_resources={cluster}"
             ) from exc
 
-    def update_internal_state(self, state: dict[str, Any]) -> None:
+    def state_update(self, state: dict[str, Any]) -> None:
+        logger.info("sending state_update to %d actors", len(self._actors))
         self._ray.get([
-            actor.update_internal_state.remote(state) for actor in self._actors
+            actor.state_update.remote(state) for actor in self._actors
         ])
 
     def predict(self, control_input: dict[str, Any]) -> None:
+        logger.debug("sending predict to %d actors", len(self._actors))
         snapshots = self._ray.get([
             actor.predict.remote(control_input) for actor in self._actors
         ])
         self.particles = np.concatenate(snapshots, axis=0)
 
     def update(self, observation: dict[str, Any]) -> None:
+        logger.debug("sending compute_likelihoods to %d actors", len(self._actors))
         likelihoods = np.concatenate(
             self._ray.get([
                 actor.compute_likelihoods.remote(observation)
                 for actor in self._actors
             ])
         )
+        self._last_likelihoods = likelihoods
         new_weights = self.weights * likelihoods
         total = float(new_weights.sum())
         if total == 0.0 or not np.isfinite(total):
+            logger.warning(
+                "particle extinction at step_index=%d, forcing uniform reset",
+                self.step_index,
+            )
             self.weights = np.full_like(self.weights, 1.0 / self.N)
+            self._last_extinction_reset = True
         else:
             self.weights = new_weights / total
+            self._last_extinction_reset = False
 
     def resample(self, current_state: dict[str, Any]) -> bool:
         ess = 1.0 / float(np.sum(self.weights * self.weights))
@@ -162,9 +207,76 @@ class DistributedMassFilter:
         observation: dict[str, Any],
         current_state: dict[str, Any],
     ) -> None:
-        self.predict(control_input)
-        self.update(observation)
-        self.resample(current_state)
+        started = time.perf_counter()
+        predict_time_ms = 0.0
+        likelihood_time_ms = 0.0
+        normalize_time_ms = 0.0
+        resample_time_ms = 0.0
+        self._last_likelihoods = np.array([], dtype=float)
+        self._last_extinction_reset = False
+        resampled = False
+
+        try:
+            phase = time.perf_counter()
+            self.predict(control_input)
+            predict_time_ms = elapsed_ms(phase)
+
+            phase = time.perf_counter()
+            self.update(observation)
+            likelihood_time_ms = elapsed_ms(phase)
+            normalize_time_ms = 0.0
+
+            phase = time.perf_counter()
+            resampled = self.resample(current_state)
+            resample_time_ms = elapsed_ms(phase)
+
+            logger.debug("debug sleep 10s after step %d", self.step_index)
+            time.sleep(10)
+
+            self.latest_step_metrics = build_step_snapshot(
+                step_index=self.step_index,
+                backend="distributed-mass",
+                num_shards=len(self._actors),
+                particles=self.particles,
+                weights=self.weights,
+                likelihoods=self._last_likelihoods,
+                step_time_ms=elapsed_ms(started),
+                predict_time_ms=predict_time_ms,
+                likelihood_time_ms=likelihood_time_ms,
+                normalize_time_ms=normalize_time_ms,
+                resample_time_ms=resample_time_ms,
+                state_sync_time_ms=0.0,
+                resampled=resampled,
+                extinction_reset=self._last_extinction_reset,
+                sync_count=0,
+                error_count=self.error_count,
+                shard_size=self._particles_per_actor,
+            )
+            record_step_metrics(self.latest_step_metrics)
+            self.step_index += 1
+        except Exception:
+            self.error_count += 1
+            self.latest_step_metrics = build_step_snapshot(
+                step_index=self.step_index,
+                backend="distributed-mass",
+                num_shards=len(self._actors),
+                particles=self.particles,
+                weights=self.weights,
+                likelihoods=self._last_likelihoods,
+                step_time_ms=elapsed_ms(started),
+                predict_time_ms=predict_time_ms,
+                likelihood_time_ms=likelihood_time_ms,
+                normalize_time_ms=normalize_time_ms,
+                resample_time_ms=resample_time_ms,
+                state_sync_time_ms=0.0,
+                resampled=resampled,
+                extinction_reset=self._last_extinction_reset,
+                sync_count=0,
+                error_count=self.error_count,
+                shard_size=self._particles_per_actor,
+            )
+            record_step_metrics(self.latest_step_metrics)
+            raise
 
     def record_state(self) -> None:
         self.history["particles"].append(self.particles.copy())
@@ -175,6 +287,7 @@ class DistributedMassFilter:
         return np.average(self.particles, weights=self.weights, axis=0)
 
     def reset(self, state: dict[str, Any]) -> None:
+        logger.info("resetting distributed mass filter step_index=%d", self.step_index)
         self.particles = self._rng.uniform(
             self.min_bound,
             self.max_bound,
@@ -198,9 +311,11 @@ class DistributedMassFilter:
         return snapshot
 
     def close(self) -> None:
+        logger.info("closing distributed mass filter, killing %d actors", len(self._actors))
         for actor in self._actors:
             self._ray.kill(actor)
         if self._owns_ray:
+            logger.info("shutting down Ray connection")
             self._ray.shutdown()
 
     def _push_weights(self) -> None:
@@ -274,6 +389,7 @@ class _MassParticleShard:
         motion_model: Any,
         measurement_model: Any,
     ) -> None:
+        setup_logging()
         self.particles = np.ascontiguousarray(particles, dtype=np.float64)
         self.weights = np.full(
             self.particles.shape[0],
@@ -282,11 +398,21 @@ class _MassParticleShard:
         )
         self.motion_model = _build_model_from_spec(motion_model)
         self.measurement_model = _build_model_from_spec(measurement_model)
+        logger.info(
+            "mass shard actor ready num_particles=%d pid=%d",
+            self.particles.shape[0],
+            os.getpid(),
+        )
 
     def ready(self) -> bool:
         return True
 
-    def update_internal_state(self, state: dict[str, Any]) -> None:
+    def state_update(self, state: dict[str, Any]) -> None:
+        logger.debug(
+            "shard state_update num_particles=%d pid=%d",
+            self.particles.shape[0],
+            os.getpid(),
+        )
         self.motion_model.change_internal_state(self.particles, state)
 
     def predict(self, control_input: dict[str, Any]) -> np.ndarray:

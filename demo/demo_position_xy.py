@@ -7,8 +7,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
-os.environ.setdefault("MUJOCO_GL", "egl")
+# os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
+# os.environ.setdefault("MUJOCO_GL", "egl")
 os.environ.setdefault("RAY_ENABLE_UV_RUN_RUNTIME_ENV", "0")
 
 import mujoco
@@ -88,21 +88,15 @@ def main() -> None:
         backend=backend,
     )
 
-    try:
-        run_contact_sweeps(
-            robot=robot,
-            particle_filter=particle_filter,
-            scene=scene,
-            sweeps=sweeps,
-            true_position=(true_x, true_y),
-        )
-        print_results(particle_filter, true_x, true_y)
-        plot_results(particle_filter, true_x, true_y)
-        time.sleep(float(os.environ.get("METRICS_SCRAPE_GRACE_SECONDS", "10")))
-    finally:
-        close = getattr(particle_filter, "close", None)
-        if close is not None:
-            close()
+    run_contact_sweeps(
+        robot=robot,
+        particle_filter=particle_filter,
+        scene=scene,
+        sweeps=sweeps,
+        true_position=(true_x, true_y),
+    )
+    print_results(particle_filter, true_x, true_y)
+    plot_results(particle_filter, true_x, true_y)
 
 
 def build_robot():

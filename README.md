@@ -165,15 +165,30 @@ from pysimbay import start_metrics_server
 start_metrics_server()
 ```
 
-Prometheus server environment variables:
+Prometheus environment variables defined by PySimbay:
 
 - `PYSIMBAY_PROMETHEUS_SERVER_IP`: bind address for the scrape endpoint.
-  Defaults to `0.0.0.0`.
+  Default: `0.0.0.0`.
 - `PYSIMBAY_PROMETHEUS_SERVER_PORT`: bind port for the scrape endpoint.
-  Defaults to `8000`.
+  Default: `8000`.
 - `PYSIMBAY_CONTROL_DEADLINE_MS`: optional control-loop deadline in
   milliseconds. When set, PySimbay exports deadline margin and pass/fail gauges
   for each step.
+
+PySimbay also uses these metric-related env vars in distributed runs:
+
+- `PYSIMBAY_PARTICLES_PER_ACTOR`: shard size used to size actor groups when
+  distributed execution is enabled. Default: `500` in the Ray path.
+- `PYSIMBAY_NUM_CPUS_PER_ACTOR`: CPU request per actor for distributed runs.
+  Default: `1.0` in the Ray path.
+- `PYSIMBAY_NUM_GPUS_PER_ACTOR`: GPU request per actor for distributed runs.
+  Default: `0.25` in the Ray path.
+- `PYSIMBAY_RAY_ADDRESS`: Ray address used by distributed runs. If set, the
+  controller and actors connect to that Ray cluster instead of local mode.
+- `PYSIMBAY_RAY_OTLP_ENDPOINT`: optional OTLP endpoint override for Ray
+  workers.
+- `PYSIMBAY_RAY_OTLP_PROTOCOL`: optional OTLP protocol override for Ray
+  workers.
 
 Explicit `start_metrics_server(port=..., addr=...)` arguments override the
 environment variables.

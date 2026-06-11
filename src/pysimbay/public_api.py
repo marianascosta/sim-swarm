@@ -8,7 +8,8 @@ import numpy as np
 
 from pysimbay.distributed_mass_filter import DistributedMassFilter
 from pysimbay.estimation.particle_filter import ParticleFilterRegularized
-from pysimbay.metrics import increment_input_events
+from pysimbay.metrics import input_events_total
+from pysimbay.observability import setup_observability
 from pysimbay.warp_container import MujocoWarpSimulation
 from pysimbay.warp_measurement import ContactMeasurementModel
 from pysimbay.warp_motion import PositionMotionModel
@@ -40,7 +41,8 @@ class LatestInput:
 
     def put(self, input_value: FilterInput) -> None:
         self._input = input_value
-        increment_input_events()
+        if input_events_total is not None:
+            input_events_total.inc()
 
     def pop(self) -> FilterInput | None:
         input_value = self._input
@@ -262,6 +264,7 @@ class ParticleFilter:
         runtime_env: dict[str, Any] | None = None,
     ) -> None:
         self.robot = robot
+        setup_observability()
         self._filter = _build_particle_filter(
             num_particles=num_particles,
             limits=limits,
@@ -342,8 +345,8 @@ class ParticleFilter:
     def simulation(self) -> Any:
         return getattr(self._filter, "simulation", None)
 
-    def update_internal_state(self, state: dict[str, Any]) -> None:
-        self._filter.update_internal_state(state)
+    def state_update(self, state: dict[str, Any]) -> None:
+        self._filter.state_update(state)
 
     def predict(self, control_input: dict[str, Any]) -> None:
         self._filter.predict(control_input)
@@ -393,7 +396,7 @@ class ParticleFilter:
                 "ctrl": robot.data.ctrl.copy(),
             }
             if needs_sim_sync:
-                self.update_internal_state(state)
+                self.state_update(state)
             raw = _mass_sensor_read(robot, sensor)
             if noise_std:
                 raw += float(rng.normal(0, noise_std))
@@ -426,7 +429,7 @@ def build_particle_filter(
     force_sensor_name: str = "hand_force",
     torque_sensor_name: str = "hand_torque",
     ee_site_name: str = "pinch_site",
-    nconmax: int | None = None,
+    nconmax: int | None = None,@
     njmax: int | None = None,
     nccdmax: int | None = None,
     naccdmax: int | None = None,

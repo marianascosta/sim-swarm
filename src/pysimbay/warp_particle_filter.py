@@ -13,7 +13,9 @@ from __future__ import annotations
 import logging
 import math
 import os
+import shutil
 import time
+import tempfile
 from contextlib import contextmanager
 from collections.abc import Iterator
 from typing import Any
@@ -27,8 +29,9 @@ from pysimbay.warp_measurement import ContactMeasurementModel
 from pysimbay.warp_motion import PositionMotionModel
 
 from pysimbay.estimation.particle_filter import ParticleFilterRegularized
-from pysimbay.metrics import build_step_snapshot
-from pysimbay.metrics import record_step_metrics
+from pysimbay.diagnostics import build_step_snapshot
+from pysimbay.diagnostics import record_step_metrics
+from pysimbay.metrics import elapsed_ms
 from pysimbay.metrics import start_metrics_server
 from pysimbay.tracing import DEFAULT_OTLP_ENDPOINT
 from pysimbay.tracing import DEFAULT_SERVICE_NAME
@@ -47,6 +50,7 @@ from pysimbay.tracing import SERVICE_NAME_ENV
 from pysimbay.tracing import setup_tracing
 from pysimbay.tracing import start_attached_trace_span
 from pysimbay.tracing import start_trace_span
+from pysimbay.tracing import trace_methods
 
 logger = logging.getLogger(__name__)
 
@@ -221,8 +225,15 @@ def build_ray_warp_particle_filter(
         actor_cls = ray.remote(
             num_cpus=num_cpus_per_actor, num_gpus=num_gpus_per_actor
         )(_WarpParticleFilterActor)
-        actors = [
-            actor_cls.remote(
+        actors = []
+        for index, size in enumerate(sizes):
+            _ray_log(
+                "launching actor "
+                f"index={index} num_particles={size} "
+                f"num_cpus={num_cpus_per_actor} num_gpus={num_gpus_per_actor} "
+                f"device={device}"
+            )
+            actor = actor_cls.remote(
                 num_particles=size,
                 limits=limits,
                 object_props=object_props,
@@ -237,11 +248,16 @@ def build_ray_warp_particle_filter(
                 device=device,
                 trace_carrier=trace_carrier,
             )
-            for size in sizes
-        ]
+            actors.append(actor)
+        _ray_log(f"submitted {len(actors)} actor remote calls")
 
         controller_cls = ray.remote(num_cpus=1.0, num_gpus=0)(
             _RayParticleFilterController
+        )
+        _ray_log(
+            "launching controller actor "
+            f"name={controller_name} num_actors={len(actors)} "
+            f"particles_per_actor={particles_per_actor} num_gpus_per_actor={num_gpus_per_actor}"
         )
         controller = controller_cls.options(name=controller_name).remote(
             actors,
@@ -251,6 +267,7 @@ def build_ray_warp_particle_filter(
             num_gpus_per_actor,
             trace_carrier,
         )
+        _ray_log("submitted controller remote call")
 
         particle_filter = DistributedParticleFilter(ray, controller, owns_ray=owns_ray)
     _ray_log(f"{len(sizes)} actor(s) ready with {particle_filter.N} total particles")
@@ -263,12 +280,13 @@ def _ray_runtime_env(runtime_env: dict[str, Any] | None) -> dict[str, Any]:
         os.environ.get("SIMBAY_RAY_WORKING_DIR", os.getcwd())
     )
     package_module = _pysimbay_package_module(repo_root)
+    working_dir = _prepare_ray_working_dir(repo_root)
 
     if runtime_env is None:
-        runtime_env = {"working_dir": repo_root}
+        runtime_env = {"working_dir": working_dir}
     else:
         runtime_env = dict(runtime_env)
-        runtime_env.setdefault("working_dir", repo_root)
+        runtime_env.setdefault("working_dir", working_dir)
 
     py_modules = list(runtime_env.get("py_modules", []))
     if package_module not in py_modules:
@@ -311,6 +329,39 @@ def _ray_runtime_env(runtime_env: dict[str, Any] | None) -> dict[str, Any]:
     runtime_env["excludes"] = excludes
 
     return runtime_env
+
+
+def _prepare_ray_working_dir(repo_root: str) -> str:
+    if os.environ.get("SIMBAY_RAY_COPY_WORKING_DIR", "1").lower() in {"0", "false", "no", "off"}:
+        return repo_root
+
+    prefix = "pysimbay-ray-workdir-"
+    target = tempfile.mkdtemp(prefix=prefix)
+    _ray_log(f"creating per-run Ray working dir copy at {target}")
+
+    for name in ("demo", "src", "README.md", "pyproject.toml", "uv.lock"):
+        source = os.path.join(repo_root, name)
+        destination = os.path.join(target, name)
+        if os.path.isdir(source):
+            shutil.copytree(
+                source,
+                destination,
+                dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns(
+                    "__pycache__",
+                    ".pytest_cache",
+                    ".mypy_cache",
+                    ".ruff_cache",
+                    ".git",
+                    "outputs",
+                    "saved_plots",
+                    "out",
+                ),
+            )
+        elif os.path.isfile(source):
+            shutil.copy2(source, destination)
+
+    return target
 
 
 def _ray_otlp_endpoint() -> str:
@@ -371,6 +422,7 @@ def _controller_actor_name(ray: Any) -> str:
     return f"pysimbay-controller-{job_id}"
 
 
+@trace_methods
 class DistributedParticleFilter:
     """Thin local handle for a remote Ray particle-filter controller."""
 
@@ -388,22 +440,28 @@ class DistributedParticleFilter:
         self.ess_threshold_ratio = snapshot["ess_threshold_ratio"]
         self.latest_step_metrics = None
 
-    def update_internal_state(self, state: dict[str, Any]) -> None:
-        self._ray.get(self._controller.update_internal_state.remote(state))
+    def state_update(self, state: dict[str, Any]) -> None:
+        logger.info("client sending state_update to controller")
+        self._ray.get(self._controller.state_update.remote(state))
 
     def begin_trace(self, operation: str = "sweep") -> None:
+        logger.info("client sending begin_trace operation=%s", operation)
         self._ray.get(self._controller.begin_trace.remote(operation))
 
     def end_trace(self) -> None:
+        logger.info("client sending end_trace")
         self._ray.get(self._controller.end_trace.remote())
 
     def predict(self, control_input: dict[str, Any]) -> None:
+        logger.info("client sending predict")
         self._ray.get(self._controller.predict.remote(control_input))
 
     def update(self, observation: dict[str, Any]) -> None:
+        logger.info("client sending update")
         self._ray.get(self._controller.update.remote(observation))
 
     def resample(self, current_state: dict[str, Any]) -> bool:
+        logger.info("client sending resample")
         return self._ray.get(self._controller.resample.remote(current_state))
 
     def step(
@@ -412,6 +470,7 @@ class DistributedParticleFilter:
         observation: dict[str, Any],
         current_state: dict[str, Any],
     ) -> None:
+        logger.info("client sending step")
         self.latest_step_metrics = self._ray.get(
             self._controller.step.remote(
                 control_input,
@@ -421,12 +480,15 @@ class DistributedParticleFilter:
         )
 
     def record_state(self) -> None:
+        logger.info("client sending record_state")
         self._ray.get(self._controller.record_state.remote())
 
     def estimate(self) -> np.ndarray:
+        logger.info("client requesting estimate")
         return self._ray.get(self._controller.estimate.remote())
 
     def reset(self, state: dict[str, Any]) -> None:
+        logger.info("client sending reset")
         self._ray.get(self._controller.reset.remote(state))
 
     def close(self) -> None:
@@ -438,9 +500,11 @@ class DistributedParticleFilter:
             self._ray.shutdown()
 
     def get_history(self) -> dict[str, list[np.ndarray]]:
+        logger.info("client requesting history")
         return self._ray.get(self._controller.get_history.remote())
 
     def snapshot(self, include_history: bool = False) -> dict[str, Any]:
+        logger.info("client requesting snapshot include_history=%s", include_history)
         return self._ray.get(self._controller.snapshot.remote(include_history))
 
     @property
@@ -456,10 +520,6 @@ class DistributedParticleFilter:
         return self.get_history()
 
 
-def _elapsed_ms(started: float) -> float:
-    return (time.perf_counter() - started) * 1000.0
-
-
 class _RayParticleFilterController:
     """Remote owner of global Ray particle-filter state."""
 
@@ -473,6 +533,11 @@ class _RayParticleFilterController:
         trace_carrier: dict[str, str] | None = None,
         _ray_trace_ctx: dict[str, Any] | None = None,
     ) -> None:
+        print(
+            "[pysimbay.worker] controller init start "
+            f"pid={os.getpid()} num_actors={len(actors)}",
+            flush=True,
+        )
         setup_tracing()
         start_metrics_server()
         self.actors = actors
@@ -489,6 +554,15 @@ class _RayParticleFilterController:
             "RayParticleFilterController.__init__",
             carrier=trace_carrier,
         ) as carrier:
+            _ray_log(
+                "controller init config "
+                f"num_actors={len(actors)} "
+                f"sizes={sizes} "
+                f"particles_per_actor={particles_per_actor} "
+                f"num_gpus_per_actor={num_gpus_per_actor} "
+                f"limits=({self.min_bound.tolist()}, {self.max_bound.tolist()}) "
+                f"pid={os.getpid()}"
+            )
             refs = [a.snapshot.remote(False, carrier) for a in actors]
             pending = list(refs)
             start = time.time()
@@ -498,7 +572,9 @@ class _RayParticleFilterController:
                 if pending:
                     elapsed = int(time.time() - start)
                     _ray_log(
-                        f"{len(pending)}/{len(refs)} actor(s) pending after {elapsed}s"
+                        "controller waiting for actor bootstrap "
+                        f"pending={len(pending)}/{len(refs)} "
+                        f"elapsed_s={elapsed}"
                     )
 
             snapshots = ray.get(refs)
@@ -643,26 +719,34 @@ class _RayParticleFilterController:
     def _estimate_untraced(self) -> np.ndarray:
         return np.average(self.particles, weights=self.weights, axis=0)
 
-    def update_internal_state(
+    def state_update(
         self,
         state: dict[str, Any],
         trace_carrier: dict[str, str] | None = None,
     ) -> None:
 
         standalone = self._job_carrier is None
+        _ray_log(
+            "controller received client request state_update "
+            f"standalone={standalone} step_index={self.step_index} pid={os.getpid()}"
+        )
         if standalone:
-            carrier = self._start_job("update_internal_state")
+            carrier = self._start_job("state_update")
         else:
-            carrier = self._ensure_job("update_internal_state")
+            carrier = self._ensure_job("state_update")
         try:
             with start_trace_span(
-                "RayParticleFilterController.update_internal_state",
+                "RayParticleFilterController.state_update",
                 carrier=carrier,
             ) as child_carrier:
                 ray.get([
-                    a.update_internal_state.remote(state, child_carrier)
+                    a.state_update.remote(state, child_carrier)
                     for a in self.actors
                 ])
+                _ray_log(
+                    "controller sent state_update feedback to client "
+                    f"step_index={self.step_index} actors={len(self.actors)} pid={os.getpid()}"
+                )
         finally:
             if standalone:
                 self._end_job()
@@ -673,6 +757,10 @@ class _RayParticleFilterController:
         trace_carrier: dict[str, str] | None = None,
     ) -> None:
 
+        _ray_log(
+            "controller received client request predict "
+            f"step_index={self.step_index} job_active={self._job_carrier is not None} pid={os.getpid()}"
+        )
         if self._job_carrier is not None:
             carrier = self._ensure_job("predict")
         else:
@@ -690,7 +778,11 @@ class _RayParticleFilterController:
                     a.predict.remote(control_input, child_carrier)
                     for a in self.actors
                 ])
-                self._pending_predict_time_ms = _elapsed_ms(started)
+                self._pending_predict_time_ms = elapsed_ms(started)
+                _ray_log(
+                    "controller received actor predict feedback "
+                    f"step_index={self.step_index} actors={len(self.actors)} pid={os.getpid()}"
+                )
         except Exception:
             self._end_job()
             raise
@@ -698,7 +790,7 @@ class _RayParticleFilterController:
             self._add_job_event(
                 "predict",
                 {
-                    "pysimbay.duration_ms": _elapsed_ms(started),
+                    "pysimbay.duration_ms": elapsed_ms(started),
                     "pysimbay.span_sampled": sampled,
                 },
             )
@@ -709,6 +801,10 @@ class _RayParticleFilterController:
         trace_carrier: dict[str, str] | None = None,
     ) -> None:
 
+        _ray_log(
+            "controller received client request update "
+            f"step_index={self.step_index} job_active={self._job_carrier is not None} pid={os.getpid()}"
+        )
         carrier = self._ensure_job("update")
         started = time.perf_counter()
         sampled = False
@@ -723,15 +819,19 @@ class _RayParticleFilterController:
                         for a in self.actors
                     ])
                 )
-                self._pending_likelihood_time_ms = _elapsed_ms(phase_started)
+                self._pending_likelihood_time_ms = elapsed_ms(phase_started)
 
                 phase_started = time.perf_counter()
                 self._pending_extinction_reset = self._apply_likelihoods(
                     likelihoods,
                     observation,
                 )
-                self._pending_normalize_time_ms = _elapsed_ms(phase_started)
+                self._pending_normalize_time_ms = elapsed_ms(phase_started)
                 self._pending_likelihoods = likelihoods
+                _ray_log(
+                    "controller applied observation and prepared update feedback "
+                    f"step_index={self.step_index} likelihoods={len(likelihoods)} pid={os.getpid()}"
+                )
         except Exception:
             self._end_job()
             raise
@@ -739,7 +839,7 @@ class _RayParticleFilterController:
             self._add_job_event(
                 "update",
                 {
-                    "pysimbay.duration_ms": _elapsed_ms(started),
+                    "pysimbay.duration_ms": elapsed_ms(started),
                     "pysimbay.span_sampled": sampled,
                 },
             )
@@ -749,6 +849,10 @@ class _RayParticleFilterController:
         current_state: dict[str, Any],
         trace_carrier: dict[str, str] | None = None,
     ) -> bool:
+        _ray_log(
+            "controller received client request resample "
+            f"step_index={self.step_index} job_active={self._job_carrier is not None} pid={os.getpid()}"
+        )
         carrier = self._ensure_job("resample")
         sampled = False
         resampled = False
@@ -763,8 +867,12 @@ class _RayParticleFilterController:
                     current_state,
                     child_carrier,
                 )
-                resample_time_ms = _elapsed_ms(started)
+                resample_time_ms = elapsed_ms(started)
                 self._record_pending_metrics(resample_time_ms, resampled)
+                _ray_log(
+                    "controller decided resample result "
+                    f"step_index={self.step_index} resampled={resampled} ess={ess:.6f} threshold={threshold:.6f} pid={os.getpid()}"
+                )
                 return resampled
         except Exception:
             self._end_job()
@@ -773,7 +881,7 @@ class _RayParticleFilterController:
             self._add_job_event(
                 "resample",
                 {
-                    "pysimbay.duration_ms": _elapsed_ms(started),
+                    "pysimbay.duration_ms": elapsed_ms(started),
                     "pysimbay.span_sampled": sampled,
                     "pysimbay.resampled": resampled,
                     "pysimbay.effective_sample_size": ess,
@@ -828,6 +936,10 @@ class _RayParticleFilterController:
         trace_carrier: dict[str, str] | None = None,
     ) -> Any:
 
+        _ray_log(
+            "controller received client request step "
+            f"step_index={self.step_index} pid={os.getpid()}"
+        )
         carrier = self._start_job("step")
         started = time.perf_counter()
         predict_time_ms = likelihood_time_ms = normalize_time_ms = 0.0
@@ -846,7 +958,7 @@ class _RayParticleFilterController:
                     a.predict.remote(control_input, child_carrier)
                     for a in self.actors
                 ])
-                predict_time_ms = _elapsed_ms(phase_started)
+                predict_time_ms = elapsed_ms(phase_started)
 
                 phase_started = time.perf_counter()
                 likelihoods = np.concatenate(
@@ -855,18 +967,18 @@ class _RayParticleFilterController:
                         for a in self.actors
                     ])
                 )
-                likelihood_time_ms = _elapsed_ms(phase_started)
+                likelihood_time_ms = elapsed_ms(phase_started)
 
                 phase_started = time.perf_counter()
                 extinction_reset = self._apply_likelihoods(likelihoods, observation)
-                normalize_time_ms = _elapsed_ms(phase_started)
+                normalize_time_ms = elapsed_ms(phase_started)
 
                 phase_started = time.perf_counter()
                 resampled, ess, threshold = self._resample(
                     current_state,
                     child_carrier,
                 )
-                resample_time_ms = _elapsed_ms(phase_started)
+                resample_time_ms = elapsed_ms(phase_started)
                 self._add_job_event(
                     "resample",
                     {
@@ -877,6 +989,9 @@ class _RayParticleFilterController:
                         "pysimbay.ess_threshold": threshold,
                     },
                 )
+                _ray_log(f"debug sleep 10s after step {self.step_index}")
+                time.sleep(10)
+
                 self.latest_step_metrics = self._build_metrics(
                     likelihoods,
                     started,
@@ -889,6 +1004,10 @@ class _RayParticleFilterController:
                 )
                 record_step_metrics(self.latest_step_metrics)
                 self.step_index += 1
+                _ray_log(
+                    "controller sending step result to client "
+                    f"next_step_index={self.step_index} resampled={resampled} extinction_reset={extinction_reset} pid={os.getpid()}"
+                )
                 return self.latest_step_metrics
         except Exception:
             self.error_count += 1
@@ -927,7 +1046,7 @@ class _RayParticleFilterController:
             self._add_job_event(
                 "record_state",
                 {
-                    "pysimbay.duration_ms": _elapsed_ms(started),
+                    "pysimbay.duration_ms": elapsed_ms(started),
                     "pysimbay.span_sampled": sampled,
                 },
             )
@@ -937,13 +1056,26 @@ class _RayParticleFilterController:
 
     def estimate(self, trace_carrier: dict[str, str] | None = None) -> np.ndarray:
         if self._job_carrier is None:
+            _ray_log(
+                "controller serving local estimate to client "
+                f"step_index={self.step_index} pid={os.getpid()}"
+            )
             return self._estimate_untraced()
 
+        _ray_log(
+            "controller received client request estimate "
+            f"step_index={self.step_index} pid={os.getpid()}"
+        )
         with start_trace_span(
             "RayParticleFilterController.estimate",
             carrier=self._ensure_job("estimate"),
         ):
-            return self._estimate_untraced()
+            estimate = self._estimate_untraced()
+        _ray_log(
+            "controller sending estimate to client "
+            f"step_index={self.step_index} estimate_dim={len(estimate)} pid={os.getpid()}"
+        )
+        return estimate
 
     def reset(
         self,
@@ -952,6 +1084,10 @@ class _RayParticleFilterController:
     ) -> None:
 
         standalone = self._job_carrier is None
+        _ray_log(
+            "controller received client request reset "
+            f"step_index={self.step_index} standalone={standalone} pid={os.getpid()}"
+        )
         if standalone:
             carrier = self._start_job("reset")
         else:
@@ -969,6 +1105,10 @@ class _RayParticleFilterController:
                     [s["particles"] for s in snapshots], axis=0
                 )
                 self.weights = np.ones(self.N) / self.N
+                _ray_log(
+                    "controller received reset feedback from actors "
+                    f"actors={len(snapshots)} pid={os.getpid()}"
+                )
         finally:
             if standalone:
                 self._end_job()
@@ -978,13 +1118,26 @@ class _RayParticleFilterController:
         trace_carrier: dict[str, str] | None = None,
     ) -> dict[str, list[np.ndarray]]:
         if self._job_carrier is None:
+            _ray_log(
+                "controller serving history to client "
+                f"step_index={self.step_index} pid={os.getpid()}"
+            )
             return self.history
 
+        _ray_log(
+            "controller received client request get_history "
+            f"step_index={self.step_index} pid={os.getpid()}"
+        )
         with start_trace_span(
             "RayParticleFilterController.get_history",
             carrier=self._ensure_job("get_history"),
         ):
-            return self.history
+            history = self.history
+        _ray_log(
+            "controller sending history to client "
+            f"step_index={self.step_index} history_len={len(history.get('estimates', []))} pid={os.getpid()}"
+        )
+        return history
 
     def snapshot(
         self,
@@ -992,13 +1145,26 @@ class _RayParticleFilterController:
         trace_carrier: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         if self._job_carrier is None:
+            _ray_log(
+                "controller serving snapshot to client "
+                f"step_index={self.step_index} include_history={include_history} pid={os.getpid()}"
+            )
             return self._snapshot(include_history)
 
+        _ray_log(
+            "controller received client request snapshot "
+            f"step_index={self.step_index} include_history={include_history} pid={os.getpid()}"
+        )
         with start_trace_span(
             "RayParticleFilterController.snapshot",
             carrier=self._ensure_job("snapshot"),
         ):
-            return self._snapshot(include_history)
+            snapshot = self._snapshot(include_history)
+        _ray_log(
+            "controller sending snapshot to client "
+            f"step_index={self.step_index} include_history={include_history} pid={os.getpid()}"
+        )
+        return snapshot
 
     def close(self, trace_carrier: dict[str, str] | None = None) -> None:
 
@@ -1103,7 +1269,7 @@ class _RayParticleFilterController:
             particles=self.particles,
             weights=self.weights,
             likelihoods=likelihoods,
-            step_time_ms=_elapsed_ms(started),
+            step_time_ms=elapsed_ms(started),
             predict_time_ms=predict_time_ms,
             likelihood_time_ms=likelihood_time_ms,
             normalize_time_ms=normalize_time_ms,
@@ -1127,25 +1293,53 @@ class _WarpParticleFilterActor:
         _ray_trace_ctx: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> None:
+        print(
+            "[pysimbay.worker] actor init start "
+            f"pid={os.getpid()} num_particles={kwargs.get('num_particles')}",
+            flush=True,
+        )
         setup_tracing()
-        _ray_worker_log("building Warp particle filter")
+        self._step_calls = 0
+        _ray_worker_log(
+            "actor init config "
+            f"num_particles={kwargs.get('num_particles')} "
+            f"limits={kwargs.get('limits')} "
+            f"dt={kwargs.get('dt')} "
+            f"ess_threshold={kwargs.get('ess_threshold')} "
+            f"mujoco_model={kwargs.get('mujoco_model')} "
+            f"device={kwargs.get('device')} "
+            f"nconmax={kwargs.get('nconmax')} "
+            f"njmax={kwargs.get('njmax')} "
+            f"nccdmax={kwargs.get('nccdmax')} "
+            f"naccdmax={kwargs.get('naccdmax')} "
+            f"ccd_iterations={kwargs.get('ccd_iterations')} "
+            f"pid={os.getpid()}"
+        )
         with start_trace_span(
             "WarpParticleFilterActor.__init__",
             carrier=trace_carrier,
         ):
+            _ray_worker_log("actor building Warp particle filter")
             self.particle_filter = build_warp_particle_filter(*args, **kwargs)
-        _ray_worker_log("Warp particle filter ready")
+        _ray_worker_log(
+            "actor ready "
+            f"num_particles={self.particle_filter.N} "
+            f"ess_threshold={self.particle_filter.ess_threshold_ratio} "
+            f"pid={os.getpid()}"
+        )
 
-    def update_internal_state(
+    def state_update(
         self,
         state: dict[str, Any],
         trace_carrier: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        self._step_calls += 1
+        self._log_progress("state_update")
         with self._trace_if_sampled(
-            "WarpParticleFilterActor.update_internal_state",
+            "WarpParticleFilterActor.state_update",
             trace_carrier,
         ):
-            self.particle_filter.update_internal_state(state)
+            self.particle_filter.state_update(state)
         return self._snapshot()
 
     def predict(
@@ -1153,6 +1347,8 @@ class _WarpParticleFilterActor:
         control_input: dict[str, Any],
         trace_carrier: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        self._step_calls += 1
+        self._log_progress("predict")
         with self._trace_if_sampled("WarpParticleFilterActor.predict", trace_carrier):
             self.particle_filter.predict(control_input)
         return self._snapshot()
@@ -1162,6 +1358,8 @@ class _WarpParticleFilterActor:
         observation: dict[str, Any],
         trace_carrier: dict[str, str] | None = None,
     ) -> np.ndarray:
+        self._step_calls += 1
+        self._log_progress("compute_likelihoods")
         with self._trace_if_sampled(
             "WarpParticleFilterActor.compute_likelihoods",
             trace_carrier,
@@ -1176,6 +1374,8 @@ class _WarpParticleFilterActor:
         current_state: dict[str, Any],
         trace_carrier: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        self._step_calls += 1
+        self._log_progress("set_particles")
         with self._trace_if_sampled(
             "WarpParticleFilterActor.set_particles",
             trace_carrier,
@@ -1191,6 +1391,8 @@ class _WarpParticleFilterActor:
         state: dict[str, Any],
         trace_carrier: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        self._step_calls += 1
+        self._log_progress("reset")
         with self._trace_if_sampled("WarpParticleFilterActor.reset", trace_carrier):
             self.particle_filter.reset(state)
         return self._snapshot()
@@ -1200,10 +1402,14 @@ class _WarpParticleFilterActor:
         include_history: bool = False,
         trace_carrier: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        self._step_calls += 1
+        self._log_progress("snapshot")
         with self._trace_if_sampled("WarpParticleFilterActor.snapshot", trace_carrier):
             return self._snapshot(include_history=include_history)
 
     def close(self, trace_carrier: dict[str, str] | None = None) -> None:
+        self._step_calls += 1
+        self._log_progress("close")
         if trace_carrier is not None:
             with self._trace_if_sampled("WarpParticleFilterActor.close", trace_carrier):
                 pass
@@ -1232,6 +1438,16 @@ class _WarpParticleFilterActor:
         if include_history:
             snapshot["history"] = self.particle_filter.history
         return snapshot
+
+    def _log_progress(self, operation: str) -> None:
+        if self._step_calls % 100 == 0:
+            _ray_worker_log(
+                "actor progress "
+                f"operation={operation} "
+                f"calls={self._step_calls} "
+                f"num_particles={self.particle_filter.N} "
+                f"pid={os.getpid()}"
+            )
 
 
 def _load_ray() -> Any:

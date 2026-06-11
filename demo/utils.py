@@ -822,7 +822,7 @@ def sweep_until_contact(robot, particle_filter, start_pos, end_pos, target_quat,
 
     timed_out = False
     try:
-        particle_filter.update_internal_state({"qpos": robot.get_joints_pos(), "qvel": robot.get_joints_vel()})
+        particle_filter.state_update({"qpos": robot.get_joints_pos(), "qvel": robot.get_joints_vel()})
         total_duration = len(sweep_traj) * robot.dt
         robot.move_trajectory_async(sweep_traj, robot.dt)
         start_time = time.perf_counter()

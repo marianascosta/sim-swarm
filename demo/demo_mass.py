@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 
 os.environ.setdefault("RAY_ENABLE_UV_RUN_RUNTIME_ENV", "0")
@@ -53,7 +54,7 @@ RAY_ADDRESS = os.environ.get(
     "RAY_ADDRESS",
     os.environ.get("PYSIMBAY_RAY_ADDRESS", "ray://127.0.0.1:10001"),
 ).strip() or None
-PARTICLES_PER_ACTOR = int(os.environ.get("PARTICLES_PER_ACTOR", "1000"))
+PARTICLES_PER_ACTOR = int(os.environ.get("PARTICLES_PER_ACTOR", "500"))
 NUM_CPUS_PER_ACTOR = float(os.environ.get("NUM_CPUS_PER_ACTOR", "1.0"))
 
 SEED = os.environ.get("SEED")
@@ -147,10 +148,6 @@ def main() -> None:
     print_measurement_summary(robot.measurements)
     print_results(result.estimate)
     plot_estimation_trace(result.history, output_path("mass.png"))
-
-    close = getattr(result.particle_filter, "close", None)
-    if close is not None:
-        close()
 
 
 def build_robot() -> MassSensorRobot:

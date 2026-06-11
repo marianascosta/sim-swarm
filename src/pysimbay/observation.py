@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 from typing import Protocol
 
-from pysimbay.metrics import increment_input_events
+from pysimbay.metrics import input_events_total
 from pysimbay.tracing import trace_methods
 
 
@@ -60,7 +60,8 @@ class LatestEventMailbox:
         self._event: ObservationEvent | None = None
 
     def put(self, event: ObservationEvent) -> None:
-        increment_input_events()
+        if input_events_total is not None:
+            input_events_total.inc()
         if self._event is None:
             self._event = event
             return
