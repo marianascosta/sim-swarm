@@ -30,4 +30,9 @@ def setup_observability() -> None:
         if _CONFIGURED:
             return
         start_metrics_server()
+        try:
+            from pysimbay.tracing import setup_tracing
+            setup_tracing()
+        except Exception:
+            logger.warning("tracing setup failed, continuing without traces", exc_info=True)
         _CONFIGURED = True

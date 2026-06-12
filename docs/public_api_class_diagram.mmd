@@ -1,86 +1,97 @@
 classDiagram
 direction LR
 
-class PublicParticleFilter {
-    <<Facade>>
-    +step()
-    +record_state()
-    +estimate()
-    +get_history()
+class run_estimation {
+    <<composition root>>
 }
 
-class WarpParticleFilterFactories {
-    <<factory>>
-    +build_particle_filter()
-    +build_warp_particle_filter()
-    +build_ray_warp_particle_filter()
+class ParticleEstimation {
+    <<Facade>>
+    +run()
+}
+
+class ParticleFilter {
+    <<Protocol>>
+    +initialize()
+    +step()
+    +estimate()
+    +metrics()
 }
 
 class ParticleFilterRegularized {
-    <<LocalFilter>>
+    <<Local>>
     +step()
-    +predict()
-    +update()
     +resample()
-    +estimate()
 }
 
-class RayWarpParticleFilter {
-    <<RayFacade>>
+class DistributedParticleFilter {
+    <<Ray placement>>
     +step()
-    +estimate()
     +snapshot()
     +close()
 }
 
+class RayParticleFilterController {
+    +step()
+    +resample()
+    +record_state()
+}
+
+class ParticleFilterWorker {
+    +state_update()
+    +predict()
+    +compute_likelihoods()
+    +set_state()
+}
+
+class Simulation {
+    <<Protocol>>
+    +apply_control()
+    +step()
+    +get_observation()
+    +get_robot()
+    +reorder_state()
+}
+
+class MujocoSimulation
+class WarpSimulation
+
+class BaseRobot {
+    +apply_control()
+    +read_observation()
+    +get_state()
+    +set_state()
+}
+
+class ProblemAdapter {
+    <<User-defined>>
+    +bounds()
+    +motion_model()
+    +measurement_model()
+    +control()
+    +observe()
+}
+
 class BaseMotionModel {
-    <<strategy>>
     +propagate()
-    +change_internal_state()
+    +sync_simulation()
 }
 
 class BaseMeasurementModel {
-    <<strategy>>
     +compute_likelihoods()
 }
 
-class WarpPositionMotionModel {
-    <<WarpStrategy>>
-    +propagate()
-    +change_internal_state()
-}
-
-class WarpBinaryContactMeasurementModel {
-    <<WarpStrategy>>
-    +compute_likelihoods()
-}
-
-class WarpRobotContainer {
-    <<BatchedWarpState>>
-    +model
-    +data
-    +warp_model
-    +warp_data
-}
-
-class MujocoWarpRobot {
-    <<SimulationAdapter>>
-    +step()
-    +forward()
-    +sync_host()
-}
-
-PublicParticleFilter ..> ParticleFilterRegularized : delegates
-WarpParticleFilterFactories ..> PublicParticleFilter : compatibility
-WarpParticleFilterFactories ..> RayWarpParticleFilter : distributed
-
-ParticleFilterRegularized o-- BaseMotionModel
-ParticleFilterRegularized o-- BaseMeasurementModel
-BaseMotionModel <|-- WarpPositionMotionModel
-BaseMeasurementModel <|-- WarpBinaryContactMeasurementModel
-
-WarpPositionMotionModel o-- WarpRobotContainer : writes particle state
-WarpBinaryContactMeasurementModel o-- WarpRobotContainer : reads contacts
-WarpRobotContainer *-- MujocoWarpRobot : owns
-
-RayWarpParticleFilter ..> ParticleFilterRegularized : shards across Ray actors
+run_estimation ..> ParticleEstimation
+ParticleEstimation o-- ParticleFilter
+ParticleFilter <|.. ParticleFilterRegularized
+ParticleFilter <|.. DistributedParticleFilter
+DistributedParticleFilter o-- RayParticleFilterController
+ParticleFilterRegularized *-- ParticleFilterWorker
+RayParticleFilterController *-- ParticleFilterWorker
+ParticleFilterWorker o-- ProblemAdapter
+ParticleFilterWorker o-- BaseMotionModel
+ParticleFilterWorker o-- BaseMeasurementModel
+ParticleFilterWorker o-- Simulation
+Simulation <|.. MujocoSimulation
+Simulation <|.. WarpSimulation
+Simulation o-- BaseRobot

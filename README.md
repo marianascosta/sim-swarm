@@ -1,10 +1,11 @@
 # pysimbay
 
-GPU-accelerated particle-filter components for Simbay using MuJoCo Warp and Ray.
+Problem-agnostic particle-estimation runtime for simulation-backed inference.
 
-`pysimbay` exposes a MuJoCo-native API: users provide and inspect MuJoCo models
-and data directly, while the library handles particle-filter bookkeeping, Warp
-batching, and Ray sharding.
+Users define the inference problem with a `ProblemAdapter`, motion model, and
+measurement model. `pysimbay` provides the reusable execution substrate:
+robot interfaces, simulation backends, local particle filtering, Ray placement,
+metrics, and tracing.
 
 ## Architecture
 
@@ -12,89 +13,84 @@ batching, and Ray sharding.
 classDiagram
 direction LR
 
-class PublicParticleFilter {
+class ParticleEstimation {
     <<Facade>>
-    +step()
-    +record_state()
-    +estimate()
-    +get_history()
+    +run()
 }
 
-class WarpParticleFilterFactories {
-    <<factory>>
-    +build_particle_filter()
-    +build_warp_particle_filter()
-    +build_ray_warp_particle_filter()
+class run_estimation {
+    <<composition root>>
+}
+
+class ParticleFilter {
+    <<Protocol>>
+    +step()
+    +estimate()
+    +metrics()
 }
 
 class ParticleFilterRegularized {
-    <<LocalFilter>>
+    <<Local>>
     +step()
-    +predict()
-    +update()
-    +resample()
-    +estimate()
 }
 
-class RayWarpParticleFilter {
-    <<RayFacade>>
+class DistributedParticleFilter {
+    <<Ray placement>>
     +step()
-    +estimate()
-    +snapshot()
-    +close()
+}
+
+class ParticleFilterWorker {
+    +predict()
+    +compute_likelihoods()
+    +set_state()
+}
+
+class Simulation {
+    <<Protocol>>
+    +apply_control()
+    +step()
+    +get_observation()
+    +reorder_state()
+}
+
+class MujocoSimulation
+class WarpSimulation
+
+class BaseRobot {
+    +apply_control()
+    +read_observation()
+    +get_state()
+}
+
+class ProblemAdapter {
+    <<User-defined>>
+    +bounds()
+    +motion_model()
+    +measurement_model()
 }
 
 class BaseMotionModel {
-    <<strategy>>
     +propagate()
-    +change_internal_state()
+    +sync_simulation()
 }
 
 class BaseMeasurementModel {
-    <<strategy>>
     +compute_likelihoods()
 }
 
-class WarpPositionMotionModel {
-    <<WarpStrategy>>
-    +propagate()
-    +change_internal_state()
-}
-
-class WarpBinaryContactMeasurementModel {
-    <<WarpStrategy>>
-    +compute_likelihoods()
-}
-
-class WarpRobotContainer {
-    <<BatchedWarpState>>
-    +model
-    +data
-    +warp_model
-    +warp_data
-}
-
-class MujocoWarpRobot {
-    <<SimulationAdapter>>
-    +step()
-    +forward()
-    +sync_host()
-}
-
-PublicParticleFilter ..> ParticleFilterRegularized : delegates
-WarpParticleFilterFactories ..> PublicParticleFilter : compatibility
-WarpParticleFilterFactories ..> RayWarpParticleFilter : distributed
-
-ParticleFilterRegularized o-- BaseMotionModel
-ParticleFilterRegularized o-- BaseMeasurementModel
-BaseMotionModel <|-- WarpPositionMotionModel
-BaseMeasurementModel <|-- WarpBinaryContactMeasurementModel
-
-WarpPositionMotionModel o-- WarpRobotContainer : writes particle state
-WarpBinaryContactMeasurementModel o-- WarpRobotContainer : reads contacts
-WarpRobotContainer *-- MujocoWarpRobot : owns
-
-RayWarpParticleFilter ..> ParticleFilterRegularized : shards across Ray actors
+run_estimation ..> ParticleEstimation
+ParticleEstimation o-- ParticleFilter
+ParticleFilter <|.. ParticleFilterRegularized
+ParticleFilter <|.. DistributedParticleFilter
+ParticleFilterRegularized *-- ParticleFilterWorker
+DistributedParticleFilter *-- ParticleFilterWorker
+ParticleFilterWorker o-- Simulation
+Simulation <|.. MujocoSimulation
+Simulation <|.. WarpSimulation
+Simulation o-- BaseRobot
+ParticleFilterWorker o-- BaseMotionModel
+ParticleFilterWorker o-- BaseMeasurementModel
+ParticleFilterWorker o-- ProblemAdapter
 ```
 
 
@@ -110,26 +106,30 @@ uv pip install -e .
 Run the mass-estimation demo:
 
 ```bash
-uv run python demo/mass_estimation.py
+PYTHONPATH=src uv run python demo/demo_mass.py
 ```
 
-The demo uses `ParticleFilter(robot=..., ...)` with `MassMotionModel` and `MassMeasurementModel`; distributed execution is selected through the public API, not backend-specific demo classes.
+The demo imports `MassProblem` from `pysimbay.examples.mass` and passes it to
+`run_estimation(...)`. Problem-specific classes are examples, not core runtime
+backends.
 
 ## Public API
 
-- `ParticleFilter(robot=..., ...)`: construct the public filter facade. Users pass the
-  robot plus motion and measurement model interfaces once; the facade selects the local
-  implementation, the Ray/Warp implementation, or the internal distributed mass
-  implementation from `execution` / `PYSIMBAY_EXECUTION`, records each
-  post-step estimate, and exposes `get_history()` for plotting.
-- `build_particle_filter(...)`: compatibility wrapper returning `ParticleFilter`.
-- `build_warp_particle_filter(...)`: build a local Warp-backed filter.
-- `build_ray_warp_particle_filter(...)`: shard a Warp-backed filter across Ray
-  actors.
-- `WarpRobotContainer`: batched MuJoCo/Warp container exposing `model`, `data`,
-  `warp_model`, and `warp_data`.
-- `WarpPositionMotionModel`: position motion model with user-selected body name.
-- `WarpBinaryContactMeasurementModel`: torque-sensor contact likelihood model.
+- `run_estimation(scene=..., backend=..., trajectory=..., problem=..., robot=...)`:
+  composition root for complete estimation runs.
+- `build_filter(scene=..., backend=..., problem=...)`: construct a local or
+  distributed `ParticleFilter` without running it.
+- `ParticleEstimation`: public facade that runs a `ParticleFilter` over a
+  trajectory.
+- `ParticleFilterRegularized`: local in-process implementation.
+- `DistributedParticleFilter`: Ray placement strategy using generic workers.
+- `ParticleFilterWorker`: problem-agnostic execution unit for one shard.
+- `Simulation`, `MujocoSimulation`, `WarpSimulation`: backend contracts and
+  implementations.
+- `BaseRobot`, `MujocoRobot`, `MujocoWarpRobot`, `RealRobot`: robot interface
+  layer.
+- `ProblemAdapter`, `BaseMotionModel`, `BaseMeasurementModel`: user-defined
+  inference interfaces.
 - `ObservationEvent`, `ObservationSource`, `LatestEventMailbox`: event contract
   and one-slot merge mailbox for remote-controller integrations.
 - `start_metrics_server(...)`: start a Prometheus scrape endpoint for per-step

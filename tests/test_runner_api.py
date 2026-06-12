@@ -3,10 +3,10 @@ import unittest
 import numpy as np
 
 from pysimbay import BackendSettings
-from pysimbay import MassProblem
 from pysimbay import SceneSpec
 from pysimbay import Trajectory
 from pysimbay import run_estimation
+from pysimbay.examples.mass import MassProblem
 
 
 class FakeMassRobot:
@@ -32,11 +32,11 @@ class RunnerApiTest(unittest.TestCase):
         scene = SceneSpec(
             mujoco_model="unused.xml",
             object_props={"mass": 1.2},
-            problem=MassProblem(
-                prior=(0.8, 1.6),
-                sensor="mass_from_force",
-                sigma=0.15,
-            ),
+        )
+        problem = MassProblem(
+            prior=(0.8, 1.6),
+            sensor="mass_from_force",
+            sigma=0.15,
         )
         backend = BackendSettings(
             num_particles=64,
@@ -49,6 +49,7 @@ class RunnerApiTest(unittest.TestCase):
             trajectory=trajectory,
             scene=scene,
             backend=backend,
+            problem=problem,
         )
 
         self.assertEqual(result.particles.shape, (64, 1))

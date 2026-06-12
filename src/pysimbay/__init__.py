@@ -1,77 +1,32 @@
-"""
-pysimbay — GPU-accelerated particle filter library for Simbay.
-"""
+"""pysimbay: problem-agnostic particle estimation runtime."""
 
 from __future__ import annotations
 
 from importlib import import_module
 from typing import Any
 
-from pysimbay.observation import (
-    LatestEventMailbox,
-    ObservationEvent,
-    ObservationSource,
-    additive_control_merge,
-)
+from pysimbay.likelihood import GaussianLikelihood, Likelihood, ProximityLikelihood
+from pysimbay.problem import Problem
+from pysimbay.types import Backend, Result, Scene, Step
 
 _LAZY_EXPORTS = {
-    "build_particle_filter": ("pysimbay.public_api", "build_particle_filter"),
-    "ParticleFilter": ("pysimbay.public_api", "ParticleFilter"),
-    "run_estimation": ("pysimbay.runner", "run_estimation"),
-    "build_filter": ("pysimbay.runner", "build_filter"),
-    "EstimationResult": ("pysimbay.runner", "EstimationResult"),
-    "BackendSettings": ("pysimbay.specs", "BackendSettings"),
-    "ControlStep": ("pysimbay.specs", "ControlStep"),
-    "MujocoNames": ("pysimbay.specs", "MujocoNames"),
-    "SceneSpec": ("pysimbay.specs", "SceneSpec"),
-    "Trajectory": ("pysimbay.specs", "Trajectory"),
-    "MassProblem": ("pysimbay.problems", "MassProblem"),
-    "Position2DProblem": ("pysimbay.problems", "Position2DProblem"),
-    "ProblemAdapter": ("pysimbay.problems", "ProblemAdapter"),
-    "DistributedParticleFilter": (
-        "pysimbay.warp_particle_filter",
-        "DistributedParticleFilter",
-    ),
-    "FilterInput": ("pysimbay.public_api", "FilterInput"),
-    "LatestInput": ("pysimbay.public_api", "LatestInput"),
-    "PositionMotionModel": ("pysimbay.warp_motion", "PositionMotionModel"),
-    "ContactMeasurementModel": (
-        "pysimbay.warp_measurement",
-        "ContactMeasurementModel",
-    ),
-    "MassMotionModel": ("pysimbay.public_api", "MassMotionModel"),
-    "MassMeasurementModel": ("pysimbay.public_api", "MassMeasurementModel"),
-    "BaseMotionModel": ("pysimbay.models", "BaseMotionModel"),
-    "BaseMeasurementModel": ("pysimbay.models", "BaseMeasurementModel"),
-    "BaseRobot": ("pysimbay.robots", "BaseRobot"),
-    "MujocoRobot": ("pysimbay.robots", "MujocoRobot"),
-    "RealRobot": ("pysimbay.robots", "RealRobot"),
-    "MujocoWarpRobot": ("pysimbay.robots", "MujocoWarpRobot"),
-    "MujocoWarpSimulation": (
-        "pysimbay.warp_container",
-        "MujocoWarpSimulation",
-    ),
-    "MujocoCpuSimulation": ("pysimbay.public_api", "MujocoCpuSimulation"),
-    "load_mujoco_model": ("pysimbay.utils.mujoco_utils", "load_mujoco_model"),
-    "build_warp_particle_filter": (
-        "pysimbay.warp_particle_filter",
-        "build_warp_particle_filter",
-    ),
-    "build_ray_warp_particle_filter": (
-        "pysimbay.warp_particle_filter",
-        "build_ray_warp_particle_filter",
-    ),
+    "run": ("pysimbay.api", "run"),
+    "Robot": ("pysimbay.robot.base", "Robot"),
+    "MujocoRobot": ("pysimbay.robot.mujoco", "MujocoRobot"),
+    "WarpRobot": ("pysimbay.robot.warp", "WarpRobot"),
+    "RealRobot": ("pysimbay.robot.real", "RealRobot"),
+    "Simulation": ("pysimbay.simulation.base", "Simulation"),
+    "MujocoSimulation": ("pysimbay.simulation.mujoco", "MujocoSimulation"),
+    "WarpSimulation": ("pysimbay.simulation.warp", "WarpSimulation"),
+    "NullSimulation": ("pysimbay.simulation.null", "NullSimulation"),
     "StepMetricSnapshot": ("pysimbay.diagnostics", "StepMetricSnapshot"),
     "record_step_metrics": ("pysimbay.diagnostics", "record_step_metrics"),
+    "build_step_snapshot": ("pysimbay.diagnostics", "build_step_snapshot"),
     "start_metrics_server": ("pysimbay.metrics", "start_metrics_server"),
     "setup_logging": ("pysimbay.logging", "setup_logging"),
     "setup_observability": ("pysimbay.observability", "setup_observability"),
     "setup_tracing": ("pysimbay.tracing", "setup_tracing"),
-    "build_step_snapshot": ("pysimbay.diagnostics", "build_step_snapshot"),
-    "plot_scaling_benchmarks": (
-        "pysimbay.benchmark_plots",
-        "plot_scaling_benchmarks",
-    ),
+    "load_mujoco_model": ("pysimbay.utils.mujoco_utils", "load_mujoco_model"),
 }
 
 
@@ -85,47 +40,29 @@ def __getattr__(name: str) -> Any:
 
 
 __all__ = [
-    "build_particle_filter",
-    "ParticleFilter",
-    "run_estimation",
-    "build_filter",
-    "EstimationResult",
-    "BackendSettings",
-    "ControlStep",
-    "MujocoNames",
-    "SceneSpec",
-    "Trajectory",
-    "MassProblem",
-    "Position2DProblem",
-    "ProblemAdapter",
-    "DistributedParticleFilter",
-    "FilterInput",
-    "LatestInput",
-    "PositionMotionModel",
-    "ContactMeasurementModel",
-    "MassMotionModel",
-    "MassMeasurementModel",
-    "BaseMotionModel",
-    "BaseMeasurementModel",
-    "BaseRobot",
+    "Backend",
+    "GaussianLikelihood",
+    "Likelihood",
     "MujocoRobot",
+    "MujocoSimulation",
+    "NullSimulation",
+    "Problem",
+    "ProximityLikelihood",
     "RealRobot",
-    "MujocoWarpRobot",
-    "MujocoWarpSimulation",
-    "MujocoCpuSimulation",
-    "load_mujoco_model",
-    "build_warp_particle_filter",
-    "build_ray_warp_particle_filter",
+    "Result",
+    "Robot",
+    "Scene",
+    "Simulation",
+    "Step",
     "StepMetricSnapshot",
+    "WarpRobot",
+    "WarpSimulation",
+    "build_step_snapshot",
+    "load_mujoco_model",
     "record_step_metrics",
-    "start_metrics_server",
+    "run",
     "setup_logging",
     "setup_observability",
     "setup_tracing",
-    "build_step_snapshot",
-    "plot_scaling_benchmarks",
-    "ObservationEvent",
-    "ObservationSource",
-    "LatestEventMailbox",
-    "additive_control_merge",
+    "start_metrics_server",
 ]

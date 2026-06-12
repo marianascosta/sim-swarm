@@ -82,9 +82,16 @@ def start_metrics_server(
     resolved_port = port or _env_port()
 
     logger.info("starting metrics server on %s:%s", resolved_addr, resolved_port)
-    start_http_server(resolved_port, addr=resolved_addr)
+    try:
+        start_http_server(resolved_port, addr=resolved_addr)
+    except OSError:
+        logger.exception("failed to start metrics server on %s:%s", resolved_addr, resolved_port)
+        return
     _server_started = True
-    logger.info("metrics server running on %s:%s pid=%d", resolved_addr, resolved_port, os.getpid())
+    logger.info(
+        "Setting up PySimbay Prometheus metrics (endpoint=http://%s:%s/metrics, pid=%d)",
+        resolved_addr, resolved_port, os.getpid(),
+    )
 
 
 def _env_port() -> int:
@@ -167,7 +174,7 @@ if PROMETHEUS_AVAILABLE:
         _STEP_LABELS,
     )
     extinction_reset_total = Counter(
-        f"{PREFIX}_extinction_reset_total",
+        f"{PREFIX}_extinction_resets_total",
         "Total number of particle extinction resets.",
         _STEP_LABELS,
     )
