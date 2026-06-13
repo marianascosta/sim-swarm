@@ -1,8 +1,8 @@
-BASE_IMAGE ?= rayproject/ray:2.55.1-py312-cu129
+BASE_IMAGE ?= rayproject/ray:2.55.1-py310-cu129
 IMAGE_REPO ?= marianascosta/simbay-ray
 IMAGE_TAG ?= demo.2.55.1
 IMAGE ?= $(IMAGE_REPO):$(IMAGE_TAG)
-RAY_CLUSTER_FILE ?= pysimbay/cluster/raycluster.yaml
+RAY_CLUSTER_FILE ?= cluster/raycluster.yaml
 
 .PHONY: help install-dev docker-build-image docker-push-image docker-release-image cluster-apply cluster-delete cluster-recreate cluster-status ray-connection ray-health-check
 

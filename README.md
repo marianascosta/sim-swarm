@@ -7,6 +7,8 @@ measurement model. `pysimbay` provides the reusable execution substrate:
 robot interfaces, simulation backends, local particle filtering, Ray placement,
 metrics, and tracing.
 
+it has python 3.10 becuase the docker image for ray only has 3.10 `requires-python = ">=3.10"` is the same as ray.io
+
 ## Architecture
 
 ```mermaid

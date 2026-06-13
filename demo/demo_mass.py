@@ -267,8 +267,10 @@ def build_backend() -> Backend:
 def ray_runtime_env() -> dict[str, object] | None:
     if EXECUTION == "local" or RAY_ADDRESS is None:
         return None
+    import numpy as _np
     return {
         "py_modules": [str(PYSIMBAY_PACKAGE)],
+        "pip": [f"numpy=={_np.__version__}"],
         "env_vars": {"PYTHONUNBUFFERED": "1"},
     }
 
