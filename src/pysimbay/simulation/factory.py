@@ -2,9 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from pysimbay.simulation.mujoco import MujocoSimulation
-from pysimbay.simulation.null import NullSimulation
-from pysimbay.simulation.warp import WarpSimulation
 from pysimbay.types import Backend, Scene
 
 
@@ -15,9 +12,11 @@ def build_simulation(
     num_worlds: int,
 ) -> Any:
     if backend.physics == "none":
+        from pysimbay.simulation.null import NullSimulation
         return NullSimulation(num_worlds)
     dt = _resolve_dt(scene)
     if backend.physics == "cpu":
+        from pysimbay.simulation.mujoco import MujocoSimulation
         return MujocoSimulation(
             num_worlds=num_worlds,
             props=scene.object_props,
@@ -29,6 +28,7 @@ def build_simulation(
             ee_site_name=scene.ee_site,
         )
     if backend.physics == "warp":
+        from pysimbay.simulation.warp import WarpSimulation
         return WarpSimulation(
             num_worlds=num_worlds,
             props=scene.object_props,
