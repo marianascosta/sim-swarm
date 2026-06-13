@@ -15,3 +15,11 @@ kubectl apply -f ray-dashboard-ingress.yaml # ingress rule for the Ray dashboard
 kubectl get svc simbay-cluster-head-svc # Ray dashboard is also exposed directly at http://<external-ip>:8265
 
 kubectl port-forward svc/simbay-cluster-head-svc 10002:10001 8265:8265
+
+
+grafana
+user:admin
+password:prom-operator
+(from the helm file)
+
+https://docs.ray.io/en/latest/cluster/kubernetes/k8s-ecosystem/prometheus-grafana.html#using-prometheus-and-grafana

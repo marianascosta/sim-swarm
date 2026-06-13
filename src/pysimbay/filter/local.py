@@ -10,6 +10,7 @@ from pysimbay.diagnostics import build_step_snapshot, record_step_metrics
 from pysimbay.filter.worker import Worker
 from pysimbay.likelihood import Likelihood
 from pysimbay.metrics import elapsed_ms
+from pysimbay.resources import ResourceTracker
 from pysimbay.tracing import trace_methods
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,8 @@ class LocalFilter:
         self._last_likelihoods = np.array([], dtype=float)
         self._last_extinction_reset = False
         self._last_resampled = False
+        self._resources = ResourceTracker()
+        self._resources.sample(step_index=-1)
         self._scatter_state(None)
         logger.info("LocalFilter created: N=%d workers=%d", self.N, len(self.workers))
 
@@ -136,6 +139,7 @@ class LocalFilter:
                 max_shard_size=max(w.num_particles for w in self.workers),
             )
             record_step_metrics(self.latest_metrics)
+            self._resources.sample(step_index=self._step_index)
             self._last_resampled = resampled
             logger.info(
                 "step %d done: %.1fms predict=%.1fms likelihood=%.1fms resample=%.1fms resampled=%s",
@@ -157,7 +161,12 @@ class LocalFilter:
         self.history["weights"].append(self.weights.copy())
         self.history["resampled"].append(self._last_resampled)
 
+    @property
+    def latest_resources(self) -> dict[str, Any]:
+        return self._resources.summary().as_dict()
+
     def close(self) -> None:
+        self._resources.sample(step_index=self._step_index)
         logger.info("closing %d workers", len(self.workers))
         for worker in self.workers:
             worker.close()

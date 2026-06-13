@@ -82,7 +82,7 @@ def run(
             state = dict(step.state) if step.state else initial
             pf.step(control, observation, state)
             pf.record()
-            # time.sleep(1.0)
+            time.sleep(1.0)
 
         final_particles = pf.particles.copy()
         final_weights = pf.weights.copy()
@@ -96,7 +96,7 @@ def run(
             weights=final_weights,
             history=pf.history,
             metrics=pf.latest_metrics,
-            resources=getattr(pf, "latest_resources", None),
+            resources=pf.latest_resources,
         )
     finally:
         pf.close()

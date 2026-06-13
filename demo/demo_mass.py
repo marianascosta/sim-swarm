@@ -38,9 +38,9 @@ NUM_FILTER_STEPS = int(os.environ.get("NUM_FILTER_STEPS", "250"))
 OBJECT_MASS = float(os.environ.get("OBJECT_MASS", "1.200"))
 MIN_MASS = float(os.environ.get("MIN_MASS", "0.800"))
 MAX_MASS = float(os.environ.get("MAX_MASS", "1.600"))
-MEASUREMENT_NOISE_STD = float(os.environ.get("TORQUE_NOISE_STD", "0.10"))
+MEASUREMENT_NOISE_STD = float(os.environ.get("TORQUE_NOISE_STD", "0.20"))
 MASS_SIGMA = float(
-    os.environ.get("MASS_TORQUE_STD", str(max(MEASUREMENT_NOISE_STD, 0.12)))
+    os.environ.get("MASS_TORQUE_STD", str(max(MEASUREMENT_NOISE_STD, 0.20)))
 )
 MASS_SENSOR = os.environ.get("MASS_SENSOR", "force_norm")
 PROJECT_ROOT = Path(__file__).resolve().parents[1]

@@ -32,8 +32,10 @@ logger = logging.getLogger(__name__)
 PREFIX = "pysimbay"
 SERVER_IP_ENV = "PYSIMBAY_PROMETHEUS_SERVER_IP"
 SERVER_PORT_ENV = "PYSIMBAY_PROMETHEUS_SERVER_PORT"
+PROMETHEUS_URL_ENV = "PYSIMBAY_PROMETHEUS_URL"
 DEFAULT_IP = "0.0.0.0"
 DEFAULT_PORT = 8000
+DEFAULT_PROMETHEUS_URL = "http://prometheus-kube-prometheus-prometheus.prometheus-system.svc.cluster.local:9090"
 
 _STEP_LABELS = ("backend", "num_shards", "shard_size", "num_gpus_per_actor")
 _ESTIMATE_LABELS = (*_STEP_LABELS, "dimension")
@@ -78,20 +80,55 @@ def start_metrics_server(
         logger.warning("prometheus_client not installed, metrics disabled")
         return
 
-    resolved_addr = addr or os.environ.get(SERVER_IP_ENV, DEFAULT_IP)
-    resolved_port = port or _env_port()
+    if _inside_ray_worker():
+        logger.info(
+            "inside Ray worker — skipping prometheus HTTP server "
+            "(metrics exported via Ray :8080 exporter, pid=%d)",
+            os.getpid(),
+        )
+        _server_started = True
+        return
 
-    logger.info("starting metrics server on %s:%s", resolved_addr, resolved_port)
-    try:
-        start_http_server(resolved_port, addr=resolved_addr)
-    except OSError:
-        logger.exception("failed to start metrics server on %s:%s", resolved_addr, resolved_port)
+    resolved_addr = addr or os.environ.get(SERVER_IP_ENV, DEFAULT_IP)
+    base_port = port or _env_port()
+    bound_port = _bind_metrics_server(resolved_addr, base_port)
+
+    if bound_port is None:
+        logger.warning(
+            "could not bind metrics server on ports %d–%d — skipping (pid=%d)",
+            base_port, base_port + _MAX_PORT_RETRIES, os.getpid(),
+        )
+        _server_started = True
         return
     _server_started = True
-    logger.info(
-        "Setting up PySimbay Prometheus metrics (endpoint=http://%s:%s/metrics, pid=%d)",
-        resolved_addr, resolved_port, os.getpid(),
-    )
+
+    if _running_in_kubernetes():
+        prom_url = os.environ.get(PROMETHEUS_URL_ENV, DEFAULT_PROMETHEUS_URL)
+        logger.info(
+            "prometheus metrics ready: endpoint=http://%s:%d/metrics "
+            "prometheus=%s mode=kubernetes_scrape pid=%d",
+            resolved_addr, bound_port, prom_url, os.getpid(),
+        )
+    else:
+        logger.info(
+            "prometheus metrics ready: endpoint=http://%s:%d/metrics "
+            "mode=standalone pid=%d",
+            resolved_addr, bound_port, os.getpid(),
+        )
+
+
+_MAX_PORT_RETRIES = 16
+
+
+def _bind_metrics_server(addr: str, base_port: int) -> int | None:
+    for offset in range(_MAX_PORT_RETRIES + 1):
+        port = base_port + offset
+        try:
+            start_http_server(port, addr=addr)
+            return port
+        except OSError:
+            continue
+    return None
 
 
 def _env_port() -> int:
@@ -99,6 +136,18 @@ def _env_port() -> int:
     if raw is None:
         return DEFAULT_PORT
     return int(raw)
+
+
+def _running_in_kubernetes() -> bool:
+    return bool(os.environ.get("KUBERNETES_SERVICE_HOST"))
+
+
+def _inside_ray_worker() -> bool:
+    try:
+        import ray
+        return ray.is_initialized()
+    except ImportError:
+        return False
 
 
 # ---------------------------------------------------------------------------
