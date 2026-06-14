@@ -23,12 +23,14 @@ class Worker:
         problem: Problem,
         likelihood: Likelihood,
         simulation: Any,
+        substeps: int = 1,
     ) -> None:
         self.particles = np.ascontiguousarray(particles, dtype=float)
         self.weights = np.ascontiguousarray(weights, dtype=float)
         self.problem = problem
         self.likelihood = likelihood
         self.simulation = simulation
+        self.substeps = max(1, int(substeps))
         self.latest_likelihoods = np.array([], dtype=float)
 
     @property
@@ -48,7 +50,7 @@ class Worker:
             dtype=float,
         )
         self.simulation.apply_control(control)
-        self.simulation.step()
+        self.simulation.step(self.substeps)
         return self.particles
 
     def score(self, observation: dict[str, Any]) -> np.ndarray:

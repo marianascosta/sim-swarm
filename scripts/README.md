@@ -16,4 +16,4 @@ sudo bash install_gpu_worker.sh <CONTROL_IP> <NODE_TOKEN> <UNIQUE_NODE_NAME>
 
 Example:
 
-sudo bash install_gpu_worker.sh 10.10.6.44 'K10abc...' simbay-gpu-worker-01
+sudo bash install_gpu_worker.sh <CONTROL_IP> '<NODE_TOKEN>' simbay-gpu-worker-01

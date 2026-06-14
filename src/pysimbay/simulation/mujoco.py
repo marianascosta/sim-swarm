@@ -6,6 +6,7 @@ import numpy as np
 
 from pysimbay.robot.mujoco import MujocoRobot
 from pysimbay.simulation.base import Simulation
+from pysimbay.utils.constants import FRANKA_HOME_QPOS
 
 
 class MujocoSimulation(Simulation):
@@ -46,7 +47,7 @@ class MujocoSimulation(Simulation):
         self._ee_site_ids: list[int] = []
         self._object_body_ids: list[int] = []
 
-        home_qpos = np.array([0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853])
+        home_qpos = FRANKA_HOME_QPOS
 
         for _ in range(self._num_worlds):
             model = mujoco.MjModel.from_xml_path(xml_path)

@@ -34,6 +34,16 @@ class _RemoteWorker:
         self._resources = ResourceTracker()
         self._resources.sample(step_index=-1)
 
+        # Capture placement so benchmarks can tell single-node from multi-node
+        # runs and attribute communication cost.
+        try:
+            import ray
+            self._node_id = ray.get_runtime_context().get_node_id()
+            self._node_ip = ray.util.get_node_ip_address()
+        except Exception:
+            self._node_id = None
+            self._node_ip = None
+
         local_backend = Backend(
             particles=backend.particles,
             execution="local",
@@ -54,6 +64,7 @@ class _RemoteWorker:
             problem=problem,
             likelihood=likelihood,
             simulation=simulation,
+            substeps=backend.substeps,
         )
         self._log.info("ready: shard=%d particles=%d", shard_id, n)
 
@@ -93,6 +104,8 @@ class _RemoteWorker:
             "estimate": np.average(w.particles, weights=w.weights, axis=0),
             "resources": self._resources.summary().as_dict(),
             "shard_id": self._shard_id,
+            "node_id": self._node_id,
+            "node_ip": self._node_ip,
         }
 
     def close(self) -> None:

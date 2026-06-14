@@ -258,6 +258,30 @@ class WarpRobot(Robot):
         mjw.forward(self.warp_model, self.warp_data)
         self.mark_host_dirty()
 
+    def reorder_worlds(self, ancestry: NDArray[np.int_]) -> None:
+        """Reindex the per-world device state by ``ancestry``.
+
+        Mirrors the CPU backend's ``reorder_state``: after resampling the
+        particle filter duplicates high-weight worlds and drops low-weight
+        ones, so the simulated physics state must be permuted to match the
+        new particle ordering. We reorder the dynamical state (qpos, qvel,
+        ctrl) on the device and recompute derived quantities via forward().
+        """
+        ancestry = np.asarray(ancestry, dtype=int)
+        if ancestry.shape[0] != self.nworld:
+            raise ValueError(
+                f"ancestry length {ancestry.shape[0]} != nworld {self.nworld}"
+            )
+        for field in ("qpos", "qvel", "ctrl"):
+            array = getattr(self.warp_data, field, None)
+            if array is None:
+                continue
+            reordered = np.ascontiguousarray(array.numpy()[ancestry], dtype=np.float32)
+            self._copy_to_device(array, reordered)
+        self._ctrl = np.ascontiguousarray(self._ctrl[ancestry])
+        mjw.forward(self.warp_model, self.warp_data)
+        self.mark_host_dirty()
+
     def sync(self) -> None:
         if self.viewer is not None:
             self.sync_host()

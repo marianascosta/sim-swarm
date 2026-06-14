@@ -31,7 +31,6 @@ except ImportError as exc:
     OTLPGrpcSpanExporter = None
     OTLPHttpSpanExporter = None
     _OTLP_EXPORTER_IMPORT_ERROR = exc
-from ray.util.tracing import tracing_helper
 
 OTLP_ENDPOINT_ENV = "PYSIMBAY_OTLP_ENDPOINT"
 SERVICE_NAME_ENV = "PYSIMBAY_OTEL_SERVICE_NAME"
@@ -40,10 +39,9 @@ OTEL_SERVICE_NAME_ENV = "OTEL_SERVICE_NAME"
 OTLP_PROTOCOL_ENV = "PYSIMBAY_OTLP_PROTOCOL"
 OTEL_EXPORTER_OTLP_PROTOCOL_ENV = "OTEL_EXPORTER_OTLP_PROTOCOL"
 OTLP_EXPORT_ENV = "PYSIMBAY_OTLP_EXPORT"
-RAY_OTLP_ENDPOINT_ENV = "PYSIMBAY_RAY_OTLP_ENDPOINT"
-RAY_OTLP_PROTOCOL_ENV = "PYSIMBAY_RAY_OTLP_PROTOCOL"
-RAY_TRACING_STARTUP_HOOK = "pysimbay.tracing:setup_tracing"
-DEFAULT_OTLP_ENDPOINT = "http://tempo.observability.svc.cluster.local:4318"
+# No default endpoint: a public library must not bake in one org's internal
+# observability topology. Set PYSIMBAY_OTLP_ENDPOINT to opt in.
+DEFAULT_OTLP_ENDPOINT: str | None = None
 DEFAULT_OTLP_PROTOCOL = "http/protobuf"
 DEFAULT_SERVICE_NAME = "pysimbay"
 
@@ -55,14 +53,12 @@ _CONFIGURED = False
 
 def setup_tracing() -> None:
     global _CONFIGURED
-    _disable_ray_tracing_helper()
     setup_logging()
     if _CONFIGURED:
         logger.debug("PySimbay OpenTelemetry tracing already configured")
         return
 
     with _LOCK:
-        _disable_ray_tracing_helper()
         if _CONFIGURED:
             logger.debug("PySimbay OpenTelemetry tracing already configured")
             return
@@ -121,7 +117,6 @@ def setup_tracing() -> None:
                     os.getpid(),
                 )
             trace.set_tracer_provider(provider)
-            _disable_ray_tracing_helper()
             _CONFIGURED = True
 
             _log_tracing_setup("PySimbay OpenTelemetry tracing provider installed")
@@ -133,12 +128,6 @@ def setup_tracing() -> None:
                 flush=True,
             )
             raise
-
-
-def _disable_ray_tracing_helper() -> None:
-    """Avoid OTel proxy in workers."""
-    tracing_helper._global_is_tracing_enabled = False
-    tracing_helper._opentelemetry = None
 
 
 def _build_span_exporter(endpoint: str, protocol: str) -> Any | None:
@@ -162,10 +151,14 @@ def _build_span_exporter(endpoint: str, protocol: str) -> Any | None:
     raise ValueError(f"Unsupported OTLP protocol: {protocol!r}")
 
 
-def _should_export_spans(endpoint: str) -> bool:
+def _should_export_spans(endpoint: str | None) -> bool:
     export_override = os.environ.get(OTLP_EXPORT_ENV)
     if export_override is not None:
         return export_override.strip().lower() not in {"0", "false", "no", "off"}
+
+    # No endpoint configured: export disabled (the library default).
+    if not endpoint:
+        return False
 
     if _is_kubernetes_service_endpoint(endpoint) and not _running_in_kubernetes():
         return False
@@ -182,8 +175,8 @@ def _running_in_kubernetes() -> bool:
     return bool(os.environ.get("KUBERNETES_SERVICE_HOST"))
 
 
-def _default_otlp_protocol(endpoint: str) -> str:
-    if endpoint.endswith(":4317") or ":4317/" in endpoint:
+def _default_otlp_protocol(endpoint: str | None) -> str:
+    if endpoint and (endpoint.endswith(":4317") or ":4317/" in endpoint):
         return "grpc"
     return DEFAULT_OTLP_PROTOCOL
 
@@ -282,6 +275,14 @@ def end_attached_trace_span(span: Any | None, token: Any | None) -> None:
 
 
 def trace_methods(cls: type[Any]) -> type[Any]:
+    # Opt-in: wrapping every method with an OTel span is overhead the consumer
+    # should choose to pay. Without PYSIMBAY_OBSERVABILITY set, leave the class
+    # untouched. Each wrapped method costs a span-context check per call; see
+    # _trace_function.
+    from pysimbay.observability import observability_enabled
+
+    if not observability_enabled():
+        return cls
     for name, value in list(cls.__dict__.items()):
         if name.startswith("__") and name != "__init__":
             continue

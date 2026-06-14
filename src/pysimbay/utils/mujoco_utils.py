@@ -1,9 +1,7 @@
-import os
 
 import mujoco
 import numpy as np
 
-from pysimbay.utils.constants import DEFAULT_OBJECT_PROPS
 from pysimbay.utils.constants import FRANKA_HOME_QPOS
 
 

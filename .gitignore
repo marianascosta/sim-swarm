@@ -1,4 +1,27 @@
+# Python
 __pycache__
-.agents
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.coverage
+.ruff_cache/
+
+# Environments
 .venv
+.env
+
+# Tooling/agent dirs
+.agents
 .claude
+
+# Large artifacts
+*.tar
+
+# Runtime outputs
+demo/out/
+saved_plots/
+
+# Cluster config with real values
+cluster.env

@@ -23,6 +23,7 @@ class MassProblem(Problem):
         noise_std: float = 0.0,
         rng_seed: int | None = None,
         object_body: str = "object",
+        resample_ess_ratio: float = 0.5,
     ) -> None:
         self.prior = prior
         self.sensor = sensor
@@ -31,7 +32,16 @@ class MassProblem(Problem):
         self.sensor_bias = sensor_bias
         self.noise_std = noise_std
         self.object_body = object_body
+        self.resample_ess_ratio = float(resample_ess_ratio)
         self._rng = np.random.default_rng(rng_seed)
+
+    def __getstate__(self) -> dict[str, Any]:
+        # Do not ship the NumPy Generator (and its bit-generator state) across
+        # Ray: it bloats the pickle and pulls numpy.random internals into the
+        # unpickle path. It is recreated lazily on first use.
+        state = self.__dict__.copy()
+        state["_rng"] = None
+        return state
 
     def bounds(self) -> tuple[np.ndarray, np.ndarray]:
         return (
@@ -40,7 +50,12 @@ class MassProblem(Problem):
         )
 
     def likelihood(self) -> Likelihood:
-        return GaussianLikelihood(self.sensor, sigma=self.sigma)
+        return GaussianLikelihood(
+            self.sensor,
+            sigma=self.sigma,
+            gravity=_G,
+            resample_ess_ratio=self.resample_ess_ratio,
+        )
 
     def sync(
         self,
@@ -63,6 +78,8 @@ class MassProblem(Problem):
             return {}
         measurement = _read_mass_sensor(robot, self.sensor)
         if self.noise_std:
+            if self._rng is None:
+                self._rng = np.random.default_rng()
             measurement += float(self._rng.normal(0.0, self.noise_std))
         measurement += self.torque_offset - self.sensor_bias
         return {"measurement": measurement}

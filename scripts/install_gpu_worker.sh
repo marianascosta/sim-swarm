@@ -29,7 +29,7 @@ Usage:
   sudo bash $0 <CONTROL_IP> <NODE_TOKEN> [NODE_NAME]
 
 Example:
-  sudo bash $0 10.10.6.44 K10abc... simbay-gpu-worker-01
+  sudo bash $0 <CONTROL_IP> <NODE_TOKEN> simbay-gpu-worker-01
 USAGE
 }
 

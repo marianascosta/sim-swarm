@@ -108,7 +108,12 @@ class WarpSimulation(Simulation):
         self.warp_robot.set_state(state)
 
     def reorder_state(self, ancestry: Any) -> None:
-        _ = ancestry
+        ancestry = np.asarray(ancestry, dtype=int)
+        if ancestry.shape[0] != self._num_worlds:
+            raise ValueError(
+                f"ancestry length {ancestry.shape[0]} != num_worlds {self._num_worlds}"
+            )
+        self.warp_robot.reorder_worlds(ancestry)
 
     def set_body_masses(self, body_name: str, masses: np.ndarray) -> None:
         self.warp_robot.set_body_masses_from_particles(body_name, masses)

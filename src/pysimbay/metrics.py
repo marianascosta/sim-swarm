@@ -35,7 +35,9 @@ SERVER_PORT_ENV = "PYSIMBAY_PROMETHEUS_SERVER_PORT"
 PROMETHEUS_URL_ENV = "PYSIMBAY_PROMETHEUS_URL"
 DEFAULT_IP = "0.0.0.0"
 DEFAULT_PORT = 8000
-DEFAULT_PROMETHEUS_URL = "http://prometheus-kube-prometheus-prometheus.prometheus-system.svc.cluster.local:9090"
+# No default endpoint: a public library must not bake in one org's internal
+# Kubernetes topology. Set PYSIMBAY_PROMETHEUS_URL to opt in.
+DEFAULT_PROMETHEUS_URL: str | None = None
 
 _STEP_LABELS = ("backend", "num_shards", "shard_size", "num_gpus_per_actor")
 _ESTIMATE_LABELS = (*_STEP_LABELS, "dimension")
@@ -102,8 +104,8 @@ def start_metrics_server(
         return
     _server_started = True
 
-    if _running_in_kubernetes():
-        prom_url = os.environ.get(PROMETHEUS_URL_ENV, DEFAULT_PROMETHEUS_URL)
+    prom_url = os.environ.get(PROMETHEUS_URL_ENV, DEFAULT_PROMETHEUS_URL)
+    if _running_in_kubernetes() and prom_url:
         logger.info(
             "prometheus metrics ready: endpoint=http://%s:%d/metrics "
             "prometheus=%s mode=kubernetes_scrape pid=%d",

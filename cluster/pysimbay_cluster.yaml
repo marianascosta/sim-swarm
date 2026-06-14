@@ -52,7 +52,7 @@ spec:
     maxReplicas: 10
     groupName: gpu-group
     rayStartParams: {
-      num-cpus: "2",
+      num-cpus: "8",
       num-gpus: "1"
     }
     #pod template
@@ -65,20 +65,22 @@ spec:
         runtimeClassName: nvidia
         containers:
         - name: ray-worker
-          image: pysimbay-ray:local
-          imagePullPolicy: Never
+          # image: pysimbay-ray:local
+          # imagePullPolicy: Never
+          image: marianascosta/pysimbay-ray:latest
+          imagePullPolicy: Always
           volumeMounts:
           - mountPath: /tmp/ray
             name: ray-logs
           resources:
             limits:
               nvidia.com/gpu: 1
-              cpu: "2"
-              memory: "4Gi"
+              cpu: "8"
+              memory: "16Gi"
             requests:
               nvidia.com/gpu: 1
-              cpu: "2"
-              memory: "4Gi"
+              cpu: "8"
+              memory: "16Gi"
         # Refer to https://kubernetes.io/docs/concepts/storage/volumes/
         volumes:
         - name: ray-logs

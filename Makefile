@@ -1,8 +1,9 @@
 BASE_IMAGE ?= rayproject/ray:2.55.1-py310-cu129
-IMAGE_REPO ?= marianascosta/simbay-ray
+# Override IMAGE_REPO with your own container registry/namespace.
+IMAGE_REPO ?= your-registry/simbay-ray
 IMAGE_TAG ?= demo.2.55.1
 IMAGE ?= $(IMAGE_REPO):$(IMAGE_TAG)
-RAY_CLUSTER_FILE ?= cluster/raycluster.yaml
+RAY_CLUSTER_FILE ?= cluster/pysimbay_cluster.yaml
 
 .PHONY: help install-dev docker-build-image docker-push-image docker-release-image cluster-apply cluster-delete cluster-recreate cluster-status ray-connection ray-health-check
 
@@ -15,7 +16,7 @@ help:
 	echo "ray-health-check      Check Ray dashboard health"
 
 install-dev:
-	poetry install --with dev
+	uv sync --extra dev --extra distributed --extra plotting
 
 docker-build-image:
 	docker build --build-arg BASE_IMAGE=$(BASE_IMAGE) -t $(IMAGE) .

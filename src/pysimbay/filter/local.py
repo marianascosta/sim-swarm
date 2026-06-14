@@ -45,6 +45,7 @@ class LocalFilter:
             "weights": [],
             "resampled": [],
         }
+        self.metrics_history: list[Any] = []
         self.latest_metrics: Any = None
         self._step_index = 0
         self._error_count = 0
@@ -71,6 +72,7 @@ class LocalFilter:
         started = time.perf_counter()
         predict_time_ms = 0.0
         likelihood_time_ms = 0.0
+        normalize_time_ms = 0.0
         resample_time_ms = 0.0
         state_sync_time_ms = 0.0
         resampled = False
@@ -94,11 +96,14 @@ class LocalFilter:
                 [worker.score(observation) for worker in self.workers], axis=0,
             )
             self._last_likelihoods = likelihoods
+            likelihood_time_ms = elapsed_ms(phase_started)
+
+            phase_started = time.perf_counter()
             self.weights = self.likelihood.update_weights(self.weights, likelihoods)
             old_total = float((self.weights * likelihoods).sum()) if likelihoods.size else 1.0
             self._last_extinction_reset = not (old_total > 0.0 and np.isfinite(old_total))
             self._push_weights()
-            likelihood_time_ms = elapsed_ms(phase_started)
+            normalize_time_ms = elapsed_ms(phase_started)
 
             phase_started = time.perf_counter()
             ess_before = 1.0 / max(float(np.sum(self.weights ** 2)), 1e-30)
@@ -117,6 +122,7 @@ class LocalFilter:
                     self._step_index, ess_before, ess_after, self.N,
                 )
             resample_time_ms = elapsed_ms(phase_started)
+            step_time_ms = elapsed_ms(started)
 
             self.latest_metrics = build_step_snapshot(
                 step_index=self._step_index,
@@ -125,10 +131,10 @@ class LocalFilter:
                 particles=self.particles,
                 weights=self.weights,
                 likelihoods=likelihoods,
-                step_time_ms=elapsed_ms(started),
+                step_time_ms=step_time_ms,
                 predict_time_ms=predict_time_ms,
                 likelihood_time_ms=likelihood_time_ms,
-                normalize_time_ms=0.0,
+                normalize_time_ms=normalize_time_ms,
                 resample_time_ms=resample_time_ms,
                 state_sync_time_ms=state_sync_time_ms,
                 resampled=resampled,
@@ -142,9 +148,9 @@ class LocalFilter:
             self._resources.sample(step_index=self._step_index)
             self._last_resampled = resampled
             logger.info(
-                "step %d done: %.1fms predict=%.1fms likelihood=%.1fms resample=%.1fms resampled=%s",
-                self._step_index, elapsed_ms(started),
-                predict_time_ms, likelihood_time_ms, resample_time_ms, resampled,
+                "step %d done: %.1fms predict=%.1fms estimate=%.1fms normalize=%.1fms resample=%.1fms resampled=%s",
+                self._step_index, step_time_ms, predict_time_ms, likelihood_time_ms,
+                normalize_time_ms, resample_time_ms, resampled,
             )
             self._step_index += 1
         except Exception:
@@ -160,6 +166,8 @@ class LocalFilter:
         self.history["estimates"].append(np.asarray(self.estimate()).copy())
         self.history["weights"].append(self.weights.copy())
         self.history["resampled"].append(self._last_resampled)
+        if self.latest_metrics is not None:
+            self.metrics_history.append(self.latest_metrics)
 
     @property
     def latest_resources(self) -> dict[str, Any]:

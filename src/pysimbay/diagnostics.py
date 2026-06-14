@@ -16,6 +16,19 @@ from pysimbay import metrics as m
 logger = logging.getLogger(__name__)
 
 CONTROL_DEADLINE_MS_ENV = "PYSIMBAY_CONTROL_DEADLINE_MS"
+# Cap on how many state dimensions get their own labelled estimate_mean/std
+# gauge per step. High-dimensional state would otherwise explode Prometheus
+# cardinality and add O(dim) locked map writes to the hot path. Override with
+# PYSIMBAY_METRICS_MAX_DIMS (<=0 disables the per-dimension gauges entirely).
+METRICS_MAX_DIMS_ENV = "PYSIMBAY_METRICS_MAX_DIMS"
+_DEFAULT_METRICS_MAX_DIMS = 16
+
+
+def _metrics_max_dims() -> int:
+    value = os.environ.get(METRICS_MAX_DIMS_ENV)
+    if value is None or value == "":
+        return _DEFAULT_METRICS_MAX_DIMS
+    return int(value)
 
 
 @dataclass(frozen=True)
@@ -232,10 +245,12 @@ def record_step_metrics(snapshot: StepMetricSnapshot) -> None:
     m.sync_count.labels(**labels).set(snapshot.sync_count)
     m.error_count.labels(**labels).set(snapshot.error_count)
 
-    for i, v in enumerate(snapshot.estimate_mean):
-        m.estimate_mean.labels(**labels, dimension=str(i)).set(m.finite_float(v))
-    for i, v in enumerate(snapshot.estimate_std):
-        m.estimate_std.labels(**labels, dimension=str(i)).set(m.finite_float(v))
+    max_dims = _metrics_max_dims()
+    if max_dims > 0:
+        for i, v in enumerate(snapshot.estimate_mean[:max_dims]):
+            m.estimate_mean.labels(**labels, dimension=str(i)).set(m.finite_float(v))
+        for i, v in enumerate(snapshot.estimate_std[:max_dims]):
+            m.estimate_std.labels(**labels, dimension=str(i)).set(m.finite_float(v))
 
 
 # ---------------------------------------------------------------------------

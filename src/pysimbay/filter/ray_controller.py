@@ -20,6 +20,7 @@ class _ControllerActor:
         likelihood: Likelihood,
         bounds: tuple[np.ndarray, np.ndarray],
         shard_sizes: list[int],
+        seed: int | None = None,
     ) -> None:
         import ray
         self._ray = ray
@@ -34,7 +35,7 @@ class _ControllerActor:
         self._max_bound = np.atleast_1d(bounds[1]).astype(float)
         self._shard_sizes = shard_sizes
         self._N = sum(shard_sizes)
-        self._rng = np.random.default_rng()
+        self._rng = np.random.default_rng(seed)
         self._resources = ResourceTracker()
         self._resources.sample(step_index=-1)
 
@@ -84,17 +85,19 @@ class _ControllerActor:
             )
             likelihood_time_ms = elapsed_ms(phase_start)
 
-            # global weight update
             self._particles = np.concatenate(shard_particles, axis=0)
             likelihoods = np.concatenate(shard_likelihoods, axis=0)
             self._last_likelihoods = likelihoods
 
+            # global weight update
+            phase_start = time.perf_counter()
             self._weights = self._likelihood.update_weights(self._weights, likelihoods)
             old_total = float((self._weights * likelihoods).sum()) if likelihoods.size else 1.0
             self._last_extinction_reset = not (old_total > 0.0 and np.isfinite(old_total))
 
             # push updated weights to workers
             self._push_weights(self._weights)
+            normalize_time_ms = elapsed_ms(phase_start)
 
             # resample
             phase_start = time.perf_counter()
@@ -110,6 +113,7 @@ class _ControllerActor:
             else:
                 self._last_resampled = False
             resample_time_ms = elapsed_ms(phase_start)
+            step_time_ms = elapsed_ms(started)
 
             self._resources.sample(step_index=self._step_index)
 
@@ -120,10 +124,10 @@ class _ControllerActor:
                 particles=self._particles,
                 weights=self._weights,
                 likelihoods=likelihoods,
-                step_time_ms=elapsed_ms(started),
+                step_time_ms=step_time_ms,
                 predict_time_ms=predict_time_ms,
                 likelihood_time_ms=likelihood_time_ms,
-                normalize_time_ms=0.0,
+                normalize_time_ms=normalize_time_ms,
                 resample_time_ms=resample_time_ms,
                 state_sync_time_ms=state_sync_time_ms,
                 resampled=self._last_resampled,
@@ -136,9 +140,9 @@ class _ControllerActor:
             record_step_metrics(self._latest_metrics)
 
             self._log.info(
-                "step %d done: %.1fms predict=%.1fms likelihood=%.1fms resample=%.1fms resampled=%s",
-                self._step_index, elapsed_ms(started),
-                predict_time_ms, likelihood_time_ms, resample_time_ms,
+                "step %d done: %.1fms predict=%.1fms estimate=%.1fms normalize=%.1fms resample=%.1fms resampled=%s",
+                self._step_index, step_time_ms, predict_time_ms,
+                likelihood_time_ms, normalize_time_ms, resample_time_ms,
                 self._last_resampled,
             )
             self._step_index += 1
@@ -162,6 +166,14 @@ class _ControllerActor:
             "resources": {
                 "controller": self._resources.summary().as_dict(),
                 "workers": [wd["resources"] for wd in worker_data],
+                "placement": [
+                    {
+                        "shard_id": wd["shard_id"],
+                        "node_id": wd.get("node_id"),
+                        "node_ip": wd.get("node_ip"),
+                    }
+                    for wd in worker_data
+                ],
             },
         }
 

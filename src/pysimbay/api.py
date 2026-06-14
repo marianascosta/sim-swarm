@@ -1,8 +1,7 @@
 from __future__ import annotations
 
+import copy
 import os
-import time
-from typing import Any
 
 import numpy as np
 
@@ -36,7 +35,8 @@ def run(
     upper = np.atleast_1d(np.asarray(upper, dtype=float))
     bounds = (lower, upper)
 
-    rng = np.random.default_rng(_rng_seed())
+    seed = _rng_seed()
+    rng = np.random.default_rng(seed)
     particles = _initial_particles(problem, bounds, backend.particles, rng)
     weights = np.full(backend.particles, 1.0 / backend.particles, dtype=float)
 
@@ -48,6 +48,7 @@ def run(
             backend=backend,
             bounds=bounds,
             rng=rng,
+            seed=seed,
             particles=particles,
             weights=weights,
         )
@@ -61,6 +62,7 @@ def run(
             problem=problem,
             likelihood=likelihood,
             simulation=simulation,
+            substeps=backend.substeps,
         )
         pf = LocalFilter(
             workers=[worker],
@@ -75,14 +77,35 @@ def run(
         initial = problem.initial_state(robot)
         pf.initialize(initial)
         pf.record()
+        inference_loop_wall_times_ms: list[float] = []
+        inference_loop_stage_times_ms: list[dict[str, float]] = []
 
         for step in steps:
             control = problem.extract_control(step)
             observation = problem.extract_observation(robot, step)
-            state = dict(step.state) if step.state else initial
+            state = copy.deepcopy(step.state) if step.state else initial
             pf.step(control, observation, state)
+            if pf.latest_metrics is not None:
+                metrics = pf.latest_metrics
+                predict_time_ms = float(metrics.predict_time_ms)
+                estimate_time_ms = float(metrics.likelihood_time_ms)
+                normalize_time_ms = float(metrics.normalize_time_ms)
+                resample_time_ms = float(metrics.resample_time_ms)
+                total_ms = (
+                    predict_time_ms
+                    + estimate_time_ms
+                    + normalize_time_ms
+                    + resample_time_ms
+                )
+                inference_loop_wall_times_ms.append(total_ms)
+                inference_loop_stage_times_ms.append({
+                    "predict_time_ms": predict_time_ms,
+                    "estimate_time_ms": estimate_time_ms,
+                    "normalize_time_ms": normalize_time_ms,
+                    "resample_time_ms": resample_time_ms,
+                    "total_ms": total_ms,
+                })
             pf.record()
-            time.sleep(1.0)
 
         final_particles = pf.particles.copy()
         final_weights = pf.weights.copy()
@@ -97,6 +120,9 @@ def run(
             history=pf.history,
             metrics=pf.latest_metrics,
             resources=pf.latest_resources,
+            metrics_history=list(pf.metrics_history),
+            inference_loop_wall_times_ms=inference_loop_wall_times_ms,
+            inference_loop_stage_times_ms=inference_loop_stage_times_ms,
         )
     finally:
         pf.close()

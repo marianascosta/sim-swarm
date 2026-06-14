@@ -260,23 +260,50 @@ kubectl port-forward service/prometheus-grafana -n prometheus-system 3000:80
 
 # 10. Custom Ray cluster (GPU + custom image)
 
-## Build image
+## Set and build the docker image
 
+### single node development
+
+Build the image locally and save it to containerd. In a single node development enviroment you may want to quickly edit the code and update the cluster without the time consuming docker push command.
+
+Build the image 
 ```bash
-docker build -t pysimbay-ray:local .
-docker save pysimbay-ray:local -o pysimbay-ray.tar
-sudo k3s ctr images import pysimbay-ray.tar
+  docker build -t pysimbay-ray:local .
+  docker save pysimbay-ray:local | sudo k3s ctr images import -
+  # Restart the GPU worker so it picks up the new image
+  kubectl delete pod -l ray.io/group=gpu-group
+  kubectl wait --for=condition=ready pod -l ray.io/group=gpu-group --timeout=180s
 ```
 
----
-
-## Update cluster spec
-
+Update cluster spec
 ```yaml
 - name: ray-worker
   image: pysimbay-ray:local
   imagePullPolicy: Never
 ```
+
+### production
+
+In multi node enviroments each node needs to pull the image from a containter repository, in this example we are using docker-hub but you can also use others like github containes. Be aware that each node needs to have the required permissions to pull the image from the repository.
+
+```bash
+docker build -t <docker-hub>/pysimbay-ray:latest .
+docker push <docker-hub>/pysimbay-ray:latest
+  # Restart the GPU worker so it picks up the new image
+  kubectl delete pod -l ray.io/group=gpu-group
+  kubectl wait --for=condition=ready pod -l ray.io/group=gpu-group --timeout=180s
+```
+
+Update cluster spec
+```yaml
+- name: ray-worker
+  image: <docker-hub>/pysimbay-ray:latest
+  imagePullPolicy: IfNotPresent
+```
+
+---
+
+
 
 ---
 

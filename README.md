@@ -7,7 +7,8 @@ measurement model. `pysimbay` provides the reusable execution substrate:
 robot interfaces, simulation backends, local particle filtering, Ray placement,
 metrics, and tracing.
 
-it has python 3.10 becuase the docker image for ray only has 3.10 `requires-python = ">=3.10"` is the same as ray.io
+The project targets Python 3.10 (`requires-python = ">=3.10"`), matching the
+Ray base Docker image, which ships only Python 3.10.
 
 ## Architecture
 
@@ -98,11 +99,13 @@ ParticleFilterWorker o-- ProblemAdapter
 
 ## Install And Run The Demo
 
-Install `uv`, create a Python 3.12 environment, and install this package in editable mode:
+Install `uv`, create a Python 3.10 environment, and install this package in
+editable mode. Add the optional extras you need (`distributed` for the Ray
+backend, `plotting` for the demo plots):
 
 ```bash
-uv venv --python 3.12
-uv pip install -e .
+uv venv --python 3.10
+uv pip install -e '.[distributed,plotting]'
 ```
 
 Run the mass-estimation demo:

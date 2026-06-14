@@ -16,16 +16,18 @@ dependencies = [
   "opentelemetry-exporter-otlp-proto-grpc>=1.34.1,<1.35.0",
   "opentelemetry-exporter-otlp-proto-http>=1.34.1,<1.35.0",
   "prometheus-client>=0.22.1,<1.0.0",
-  "ray[client]>=2.55.1,<3.0.0",
-  "matplotlib>=3.10.9",
-  "pandas>=2.3.3"
 ]
 
 [project.optional-dependencies]
+distributed = ["ray[client]>=2.55.1,<3.0.0"]
+plotting = [
+  "matplotlib>=3.10.9,<4.0.0",
+  "pandas>=2.3.3,<3.0.0",
+]
 dev = [
   "pytest",
   "ruff",
-  "mypy"
+  "mypy",
 ]
 
 [build-system]
@@ -34,3 +36,14 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pysimbay"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+# Optional third-party / GPU deps (warp, mujoco_warp, torch, pynvml, ray) are
+# untyped or absent in CI; don't fail on their missing stubs.
+follow_imports = "silent"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100

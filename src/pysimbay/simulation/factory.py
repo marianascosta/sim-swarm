@@ -11,9 +11,6 @@ def build_simulation(
     backend: Backend,
     num_worlds: int,
 ) -> Any:
-    if backend.physics == "none":
-        from pysimbay.simulation.null import NullSimulation
-        return NullSimulation(num_worlds)
     dt = _resolve_dt(scene)
     if backend.physics == "cpu":
         from pysimbay.simulation.mujoco import MujocoSimulation
