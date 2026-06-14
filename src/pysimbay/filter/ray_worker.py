@@ -71,6 +71,9 @@ class _RemoteWorker:
     def sync(self, state: dict[str, Any] | None = None) -> None:
         self._worker.sync(state)
 
+    def propagate(self, control: dict[str, Any]) -> np.ndarray:
+        return self._worker.propagate(control)
+
     def predict(self, control: dict[str, Any]) -> np.ndarray:
         return self._worker.predict(control)
 

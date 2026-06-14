@@ -79,18 +79,25 @@ class LocalFilter:
 
         logger.debug("step %d start", self._step_index)
         try:
+            # 1. propagate - sync ground-truth state into every sim, then advance
+            #    the particle parameters through the motion model.
             phase_started = time.perf_counter()
             for worker in self.workers:
                 worker.sync(state)
-            self._gather_particles()
             state_sync_time_ms = elapsed_ms(phase_started)
 
+            # 2. predict - advance particles, then roll each simulator forward to
+            #    its predicted observation.
             phase_started = time.perf_counter()
+            for worker in self.workers:
+                worker.propagate(control)
             for worker in self.workers:
                 worker.predict(control)
             self._gather_particles()
             predict_time_ms = elapsed_ms(phase_started)
 
+            # 3. estimate - score particle likelihoods, then update and normalise
+            #    the importance weights.
             phase_started = time.perf_counter()
             likelihoods = np.concatenate(
                 [worker.score(observation) for worker in self.workers], axis=0,
@@ -105,6 +112,8 @@ class LocalFilter:
             self._push_weights()
             normalize_time_ms = elapsed_ms(phase_started)
 
+            # 4. resample - when the effective sample size collapses, resample the
+            #    population back towards uniform weights.
             phase_started = time.perf_counter()
             ess_before = 1.0 / max(float(np.sum(self.weights ** 2)), 1e-30)
             if self.likelihood.should_resample(self.weights):

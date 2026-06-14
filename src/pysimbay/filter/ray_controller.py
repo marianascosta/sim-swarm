@@ -66,19 +66,22 @@ class _ControllerActor:
         self._log.info("step %d start", self._step_index)
 
         try:
-            # sync
+            # 1. propagate - sync ground-truth state into every worker's sim.
             phase_start = time.perf_counter()
             self._ray.get([w.sync.remote(state) for w in self._workers])
             state_sync_time_ms = elapsed_ms(phase_start)
 
-            # predict
+            # 2. predict - advance particles through the motion model, then roll
+            #    the simulators forward. Both calls are queued per actor in order,
+            #    so a single barrier covers the whole prediction stage.
             phase_start = time.perf_counter()
-            shard_particles = self._ray.get(
-                [w.predict.remote(control) for w in self._workers]
-            )
+            prop_futures = [w.propagate.remote(control) for w in self._workers]
+            pred_futures = [w.predict.remote(control) for w in self._workers]
+            predict_results = self._ray.get(prop_futures + pred_futures)
+            shard_particles = predict_results[:len(prop_futures)]
             predict_time_ms = elapsed_ms(phase_start)
 
-            # score
+            # 3. estimate - score particle likelihoods against the observation.
             phase_start = time.perf_counter()
             shard_likelihoods = self._ray.get(
                 [w.score.remote(observation) for w in self._workers]
@@ -89,7 +92,7 @@ class _ControllerActor:
             likelihoods = np.concatenate(shard_likelihoods, axis=0)
             self._last_likelihoods = likelihoods
 
-            # global weight update
+            # ...then update and normalise the global importance weights.
             phase_start = time.perf_counter()
             self._weights = self._likelihood.update_weights(self._weights, likelihoods)
             old_total = float((self._weights * likelihoods).sum()) if likelihoods.size else 1.0
@@ -99,7 +102,7 @@ class _ControllerActor:
             self._push_weights(self._weights)
             normalize_time_ms = elapsed_ms(phase_start)
 
-            # resample
+            # 4. resample - collapse-triggered systematic resample.
             phase_start = time.perf_counter()
             if self._likelihood.should_resample(self._weights):
                 self._particles, self._weights = self._likelihood.resample(

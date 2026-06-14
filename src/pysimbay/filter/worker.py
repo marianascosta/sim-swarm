@@ -32,6 +32,7 @@ class Worker:
         self.simulation = simulation
         self.substeps = max(1, int(substeps))
         self.latest_likelihoods = np.array([], dtype=float)
+        self._predicted: Any = None
 
     @property
     def num_particles(self) -> int:
@@ -39,23 +40,35 @@ class Worker:
 
     def sync(self, state: dict[str, Any] | None = None) -> None:
         logger.debug("sync n=%d state=%s", self.num_particles, state is not None)
+        self._predicted = None
         if state is not None:
             self.simulation.set_state(state)
         self.problem.sync(self.particles, self.simulation, state)
 
-    def predict(self, control: dict[str, Any]) -> np.ndarray:
-        logger.debug("predict n=%d", self.num_particles)
+    def propagate(self, control: dict[str, Any]) -> np.ndarray:
+        """Stage 1 (propagate): advance particle parameters through the motion model."""
+        logger.debug("propagate n=%d", self.num_particles)
+        self._predicted = None
         self.particles = np.ascontiguousarray(
             self.problem.propagate(self.particles, control),
             dtype=float,
         )
+        return self.particles
+
+    def predict(self, control: dict[str, Any]) -> np.ndarray:
+        """Stage 2 (predict): roll the simulator and cache its predicted observation."""
+        logger.debug("predict n=%d", self.num_particles)
         self.simulation.apply_control(control)
         self.simulation.step(self.substeps)
+        self._predicted = self.simulation.get_observation()
         return self.particles
 
     def score(self, observation: dict[str, Any]) -> np.ndarray:
+        """Stage 3 (estimate): score the cached prediction against the observation."""
         logger.debug("score n=%d", self.num_particles)
-        predicted = self.simulation.get_observation()
+        predicted = self._predicted
+        if predicted is None:
+            predicted = self.simulation.get_observation()
         likelihoods = self.likelihood.score(self.particles, predicted, observation)
         self.latest_likelihoods = np.asarray(likelihoods, dtype=float).reshape(-1)
         if self.latest_likelihoods.shape != (self.num_particles,):
