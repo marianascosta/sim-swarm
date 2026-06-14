@@ -39,6 +39,90 @@ logger = logging.getLogger("run_experiment")
 G = 9.80665
 PYSIMBAY_PACKAGE = PROJECT_ROOT / "src" / "pysimbay"
 
+# Controller actor always reserves 1 CPU on top of the worker actors.
+CONTROLLER_CPUS = 1.0
+RESOURCE_WAIT_TIMEOUT_S = 300.0
+RESOURCE_POLL_INTERVAL_S = 3.0
+
+
+def build_runtime_env(ray_address: str | None) -> dict | None:
+    """Runtime env shared by the driver connection and every experiment."""
+    if not ray_address:
+        return None
+    return {
+        "py_modules": [str(PYSIMBAY_PACKAGE)],
+        "pip": [f"numpy=={np.__version__}"],
+        "env_vars": {"PYTHONUNBUFFERED": "1"},
+    }
+
+
+def required_resources(cfg: dict) -> tuple[float, float]:
+    """CPU and GPU the cluster must have free to schedule this experiment's actors."""
+    num_workers = cfg["num_workers"]
+    gpu_frac = cfg["gpu_fraction_per_worker"]
+    required_gpus = num_workers * gpu_frac
+    required_cpus = num_workers * 1.0 + CONTROLLER_CPUS  # cpus_per_actor=1.0 + controller
+    return required_cpus, required_gpus
+
+
+def fits_cluster(required_cpus: float, required_gpus: float) -> bool:
+    """True if the cluster's TOTAL capacity can ever satisfy the request.
+    Waiting only helps with busy resources, not with an oversized request."""
+    import ray
+
+    if not ray.is_initialized():
+        return True
+
+    total = ray.cluster_resources()
+    total_cpu = total.get("CPU", 0.0)
+    total_gpu = total.get("GPU", 0.0)
+    if required_cpus > total_cpu or required_gpus > total_gpu:
+        logger.warning(
+            "request exceeds cluster capacity: need CPU=%.1f GPU=%.2f, "
+            "cluster has CPU=%.1f GPU=%.2f",
+            required_cpus, required_gpus, total_cpu, total_gpu,
+        )
+        return False
+    return True
+
+
+def wait_for_resources(
+    required_cpus: float,
+    required_gpus: float,
+    timeout: float = RESOURCE_WAIT_TIMEOUT_S,
+    poll_interval: float = RESOURCE_POLL_INTERVAL_S,
+) -> None:
+    """Block until the cluster has enough free CPU/GPU, e.g. after a prior
+    experiment's actors are still being torn down (ray.kill is asynchronous)."""
+    import ray
+
+    if not ray.is_initialized():
+        return
+
+    deadline = time.perf_counter() + timeout
+    while True:
+        avail = ray.available_resources()
+        free_cpu = avail.get("CPU", 0.0)
+        free_gpu = avail.get("GPU", 0.0)
+        if free_cpu >= required_cpus and free_gpu >= required_gpus:
+            logger.info(
+                "resources ready: CPU %.1f/%.1f GPU %.2f/%.2f",
+                free_cpu, required_cpus, free_gpu, required_gpus,
+            )
+            return
+        if time.perf_counter() >= deadline:
+            logger.warning(
+                "timed out after %.0fs waiting for resources "
+                "(need CPU=%.1f GPU=%.2f, free CPU=%.1f GPU=%.2f); proceeding anyway",
+                timeout, required_cpus, required_gpus, free_cpu, free_gpu,
+            )
+            return
+        logger.info(
+            "waiting for resources: need CPU=%.1f GPU=%.2f, free CPU=%.1f GPU=%.2f",
+            required_cpus, required_gpus, free_cpu, free_gpu,
+        )
+        time.sleep(poll_interval)
+
 DEFAULTS = {
     "object_mass": 1.2,
     "min_mass": 0.8,
@@ -46,7 +130,7 @@ DEFAULTS = {
     "sensor": "force_norm",
     "sigma": 0.12,
     "noise_std": 0.10,
-    "num_steps": 100,
+    "num_steps": 50,
     "execution": "distributed",
     "ray_address": "ray://127.0.0.1:10001",
     "node_gpu_capacity": 1.0,
@@ -257,8 +341,12 @@ def run_experiment(cfg: dict) -> dict:
         gpus_per_actor=cfg["gpu_fraction_per_worker"],
         cpus_per_actor=1.0,
         ray_address=ray_address,
-        runtime_env={"py_modules": [str(PYSIMBAY_PACKAGE)], "env_vars": {"PYTHONUNBUFFERED": "1"}} if ray_address else None,
+        runtime_env=build_runtime_env(ray_address),
     )
+
+    if ray_address:
+        required_cpus, required_gpus = required_resources(cfg)
+        wait_for_resources(required_cpus, required_gpus)
 
     result = run(robot=robot, steps=steps, scene=scene, backend=backend, problem=problem)
 
@@ -336,11 +424,52 @@ def main() -> None:
     else:
         experiments = EXPERIMENTS
 
+    cfgs = [validate(exp) for exp in experiments]
+
+    # Hold a single Ray connection for the whole batch. RayFilter detects the
+    # existing connection and reuses it (without owning/shutting it down), so
+    # actors from one experiment are reclaimed cleanly before the next starts
+    # instead of racing a per-experiment init/shutdown cycle. It also gives the
+    # driver an active handle to poll ray.available_resources() between runs.
+    distributed = [c for c in cfgs if c["execution"] != "local" and c.get("ray_address")]
+    ray_connected = False
+    if distributed:
+        import ray
+
+        addr = distributed[0]["ray_address"]
+        if not ray.is_initialized():
+            ray.init(
+                address=addr,
+                runtime_env=build_runtime_env(addr),
+                ignore_reinit_error=True,
+            )
+        ray_connected = True
+
     results = []
-    for i, exp in enumerate(experiments):
-        cfg = validate(exp)
-        logger.info("Running experiment %d/%d", i + 1, len(experiments))
-        results.append(run_experiment(cfg))
+    skipped = []
+    try:
+        for i, cfg in enumerate(cfgs):
+            logger.info("Running experiment %d/%d", i + 1, len(cfgs))
+            if ray_connected and cfg["execution"] != "local":
+                required_cpus, required_gpus = required_resources(cfg)
+                if not fits_cluster(required_cpus, required_gpus):
+                    logger.warning("skipping %r: does not fit cluster", cfg.get("name", "unnamed"))
+                    skipped.append(cfg.get("name", "unnamed"))
+                    continue
+            results.append(run_experiment(cfg))
+    finally:
+        if ray_connected:
+            import ray
+
+            ray.shutdown()
+
+    if skipped:
+        logger.warning("skipped %d experiment(s) that exceed cluster capacity: %s",
+                       len(skipped), ", ".join(skipped))
+
+    if not results:
+        logger.warning("no experiments ran; nothing to report")
+        return
 
     df = pd.DataFrame(results)
     print_summary_table(df)

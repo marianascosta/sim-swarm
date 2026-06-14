@@ -29,6 +29,11 @@ COPY src ./src
 
 RUN uv sync --frozen --no-dev
 
+# gpustat (+ pynvml) lets Ray's node reporter emit GPU metrics
+# (ray_node_gpus_available, ray_node_gpus_utilization, ray_node_gram_*).
+# Without it Ray silently skips all GPU node metrics.
+RUN uv pip install --system gpustat
+
 USER ray
 
 CMD ["bash"]

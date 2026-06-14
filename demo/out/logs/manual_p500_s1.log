@@ -8473,3 +8473,587 @@ EXPERIMENT_RUN_RESULT run_id=manual_p500_s1 experiment_id=manual sample_id=1 num
 [Debug] updating experiments log...
 EXPERIMENT_TRACKER_UPDATED run_id=manual_p500_s1 experiments_log=demo/out/experiments_log.md
 [Debug] experiments log update complete in 0.004s
+
+--- run_log_session start=2026-06-13T23:16:09Z ---
+EXPERIMENT_RUN_START run_id=manual_p500_s1 experiment_id=manual sample_id=1 num_particles=1000 particles_per_actor=500 num_actors=2 gpu_per_actor=0.0 seed= start_date=2026-06-13T23:16:09Z output_dir=demo/out log_file=demo/out/logs/manual_p500_s1.log
+Initializing new API mass estimation...
+[Debug] Ground truth mass: 1.200 kg
+[Debug] Mass prior: [0.800, 1.600] kg
+[Debug] Mass sensor: force_norm
+[Debug] Mass likelihood sigma: 0.200
+[Debug] Output prefix: 20260614_001609_new_api_n1000_steps250
+[Debug] execution=distributed ray_address=ray://127.0.0.1:10001
+SIGTERM handler is not set because current thread is not the main thread.
+[36m(_RemoteWorker pid=1925)[0m 2026-06-13 16:16:22,025 INFO pysimbay.observability logging configured level=INFO pid=1925
+[36m(_RemoteWorker pid=1925)[0m 2026-06-13 16:16:22,025 INFO pysimbay.metrics inside Ray worker — skipping prometheus HTTP server (metrics exported via Ray :8080 exporter, pid=1925)
+[36m(_RemoteWorker pid=1925)[0m 2026-06-13 16:16:22,025 INFO pysimbay.tracing Setting up PySimbay OpenTelemetry tracing (endpoint=http://tempo.observability.svc.cluster.local:4318, protocol=http/protobuf, service_name=pysimbay, pid=1925)
+[36m(_RemoteWorker pid=1925)[0m [pysimbay.tracing] Setting up PySimbay OpenTelemetry tracing (endpoint=http://tempo.observability.svc.cluster.local:4318, protocol=http/protobuf, service_name=pysimbay, pid=1925)
+[36m(_RemoteWorker pid=1925)[0m 2026-06-13 16:16:22,037 INFO pysimbay.tracing Skipping PySimbay OTLP export because exporter package is missing: No module named 'opentelemetry.exporter.otlp'
+[36m(_RemoteWorker pid=1925)[0m [pysimbay.tracing] Skipping PySimbay OTLP export because exporter package is missing: No module named 'opentelemetry.exporter.otlp'
+[36m(_RemoteWorker pid=1925)[0m 2026-06-13 16:16:22,037 INFO pysimbay.tracing Skipping PySimbay OTLP export in this process (endpoint=http://tempo.observability.svc.cluster.local:4318 is Kubernetes-local)
+[36m(_RemoteWorker pid=1925)[0m [pysimbay.tracing] Skipping PySimbay OTLP export in this process (endpoint=http://tempo.observability.svc.cluster.local:4318 is Kubernetes-local)
+[36m(_RemoteWorker pid=1925)[0m 2026-06-13 16:16:22,037 INFO pysimbay.tracing tracing health status=degraded exporter=disabled endpoint=http://tempo.observability.svc.cluster.local:4318 protocol=http/protobuf service_name=pysimbay pid=1925
+[36m(_RemoteWorker pid=1925)[0m [pysimbay.tracing] tracing health status=degraded exporter=disabled endpoint=http://tempo.observability.svc.cluster.local:4318 protocol=http/protobuf service_name=pysimbay pid=1925
+[36m(_RemoteWorker pid=1925)[0m 2026-06-13 16:16:22,037 INFO pysimbay.tracing PySimbay OpenTelemetry tracing provider installed
+[36m(_RemoteWorker pid=1925)[0m [pysimbay.tracing] PySimbay OpenTelemetry tracing provider installed
+[36m(_RemoteWorker pid=1925)[0m 2026-06-13 16:16:22,039 INFO pysimbay.filter.ray_worker.worker.0 ready: shard=0 particles=500
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m 2026-06-13 16:16:25,444 INFO pysimbay.observability logging configured level=INFO pid=851
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m 2026-06-13 16:16:25,444 INFO pysimbay.metrics inside Ray worker — skipping prometheus HTTP server (metrics exported via Ray :8080 exporter, pid=851)
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m 2026-06-13 16:16:25,444 INFO pysimbay.tracing Setting up PySimbay OpenTelemetry tracing (endpoint=http://tempo.observability.svc.cluster.local:4318, protocol=http/protobuf, service_name=pysimbay, pid=851)
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m [pysimbay.tracing] Setting up PySimbay OpenTelemetry tracing (endpoint=http://tempo.observability.svc.cluster.local:4318, protocol=http/protobuf, service_name=pysimbay, pid=851)
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m 2026-06-13 16:16:25,452 INFO pysimbay.tracing Skipping PySimbay OTLP export because exporter package is missing: No module named 'opentelemetry.exporter.otlp'
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m [pysimbay.tracing] Skipping PySimbay OTLP export because exporter package is missing: No module named 'opentelemetry.exporter.otlp'
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m 2026-06-13 16:16:25,452 INFO pysimbay.tracing Skipping PySimbay OTLP export in this process (endpoint=http://tempo.observability.svc.cluster.local:4318 is Kubernetes-local)
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m [pysimbay.tracing] Skipping PySimbay OTLP export in this process (endpoint=http://tempo.observability.svc.cluster.local:4318 is Kubernetes-local)
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m 2026-06-13 16:16:25,452 INFO pysimbay.tracing tracing health status=degraded exporter=disabled endpoint=http://tempo.observability.svc.cluster.local:4318 protocol=http/protobuf service_name=pysimbay pid=851
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m [pysimbay.tracing] tracing health status=degraded exporter=disabled endpoint=http://tempo.observability.svc.cluster.local:4318 protocol=http/protobuf service_name=pysimbay pid=851
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m 2026-06-13 16:16:25,452 INFO pysimbay.tracing PySimbay OpenTelemetry tracing provider installed
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m [pysimbay.tracing] PySimbay OpenTelemetry tracing provider installed
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m 2026-06-13 16:16:25,514 INFO pysimbay.filter.ray_worker.worker.1 ready: shard=1 particles=500
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,444 INFO pysimbay.observability logging configured level=INFO pid=850
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,444 INFO pysimbay.metrics inside Ray worker — skipping prometheus HTTP server (metrics exported via Ray :8080 exporter, pid=850)
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,444 INFO pysimbay.tracing Setting up PySimbay OpenTelemetry tracing (endpoint=http://tempo.observability.svc.cluster.local:4318, protocol=http/protobuf, service_name=pysimbay, pid=850)
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m [pysimbay.tracing] Setting up PySimbay OpenTelemetry tracing (endpoint=http://tempo.observability.svc.cluster.local:4318, protocol=http/protobuf, service_name=pysimbay, pid=850)
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,452 INFO pysimbay.tracing Skipping PySimbay OTLP export because exporter package is missing: No module named 'opentelemetry.exporter.otlp'
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m [pysimbay.tracing] Skipping PySimbay OTLP export because exporter package is missing: No module named 'opentelemetry.exporter.otlp'
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,452 INFO pysimbay.tracing Skipping PySimbay OTLP export in this process (endpoint=http://tempo.observability.svc.cluster.local:4318 is Kubernetes-local)
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m [pysimbay.tracing] Skipping PySimbay OTLP export in this process (endpoint=http://tempo.observability.svc.cluster.local:4318 is Kubernetes-local)
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,452 INFO pysimbay.tracing tracing health status=degraded exporter=disabled endpoint=http://tempo.observability.svc.cluster.local:4318 protocol=http/protobuf service_name=pysimbay pid=850
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m [pysimbay.tracing] tracing health status=degraded exporter=disabled endpoint=http://tempo.observability.svc.cluster.local:4318 protocol=http/protobuf service_name=pysimbay pid=850
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,453 INFO pysimbay.tracing PySimbay OpenTelemetry tracing provider installed
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m [pysimbay.tracing] PySimbay OpenTelemetry tracing provider installed
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,518 INFO pysimbay.filter.ray_controller.controller ready: N=1000 shards=2
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,534 INFO pysimbay.filter.ray_controller.controller step 0 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:25,542 INFO pysimbay.filter.ray_controller.controller step 0 done: 7.3ms predict=1.0ms likelihood=0.9ms resample=1.5ms resampled=True
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:26,553 INFO pysimbay.filter.ray_controller.controller step 1 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:26,559 INFO pysimbay.filter.ray_controller.controller step 1 done: 6.1ms predict=1.0ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:27,570 INFO pysimbay.filter.ray_controller.controller step 2 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:27,576 INFO pysimbay.filter.ray_controller.controller step 2 done: 5.5ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:28,588 INFO pysimbay.filter.ray_controller.controller step 3 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:28,593 INFO pysimbay.filter.ray_controller.controller step 3 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:29,605 INFO pysimbay.filter.ray_controller.controller step 4 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:29,610 INFO pysimbay.filter.ray_controller.controller step 4 done: 5.4ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:30,623 INFO pysimbay.filter.ray_controller.controller step 5 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:30,628 INFO pysimbay.filter.ray_controller.controller step 5 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:31,640 INFO pysimbay.filter.ray_controller.controller step 6 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:31,647 INFO pysimbay.filter.ray_controller.controller step 6 done: 6.9ms predict=0.9ms likelihood=0.9ms resample=1.4ms resampled=True
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:32,660 INFO pysimbay.filter.ray_controller.controller step 7 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:32,665 INFO pysimbay.filter.ray_controller.controller step 7 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:33,677 INFO pysimbay.filter.ray_controller.controller step 8 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:33,683 INFO pysimbay.filter.ray_controller.controller step 8 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:34,697 INFO pysimbay.filter.ray_controller.controller step 9 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:34,702 INFO pysimbay.filter.ray_controller.controller step 9 done: 5.3ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:35,715 INFO pysimbay.filter.ray_controller.controller step 10 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:35,721 INFO pysimbay.filter.ray_controller.controller step 10 done: 5.4ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:36,733 INFO pysimbay.filter.ray_controller.controller step 11 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:36,738 INFO pysimbay.filter.ray_controller.controller step 11 done: 4.8ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:37,749 INFO pysimbay.filter.ray_controller.controller step 12 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:37,755 INFO pysimbay.filter.ray_controller.controller step 12 done: 5.2ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:38,766 INFO pysimbay.filter.ray_controller.controller step 13 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:38,772 INFO pysimbay.filter.ray_controller.controller step 13 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:39,785 INFO pysimbay.filter.ray_controller.controller step 14 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:39,791 INFO pysimbay.filter.ray_controller.controller step 14 done: 5.9ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:40,804 INFO pysimbay.filter.ray_controller.controller step 15 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:40,809 INFO pysimbay.filter.ray_controller.controller step 15 done: 5.4ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:41,822 INFO pysimbay.filter.ray_controller.controller step 16 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:41,828 INFO pysimbay.filter.ray_controller.controller step 16 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:42,841 INFO pysimbay.filter.ray_controller.controller step 17 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:42,847 INFO pysimbay.filter.ray_controller.controller step 17 done: 6.7ms predict=1.0ms likelihood=0.9ms resample=1.4ms resampled=True
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:43,860 INFO pysimbay.filter.ray_controller.controller step 18 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:43,866 INFO pysimbay.filter.ray_controller.controller step 18 done: 5.9ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:44,879 INFO pysimbay.filter.ray_controller.controller step 19 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:44,884 INFO pysimbay.filter.ray_controller.controller step 19 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:45,898 INFO pysimbay.filter.ray_controller.controller step 20 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:45,903 INFO pysimbay.filter.ray_controller.controller step 20 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:46,916 INFO pysimbay.filter.ray_controller.controller step 21 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:46,921 INFO pysimbay.filter.ray_controller.controller step 21 done: 4.9ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:47,933 INFO pysimbay.filter.ray_controller.controller step 22 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:47,938 INFO pysimbay.filter.ray_controller.controller step 22 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:48,951 INFO pysimbay.filter.ray_controller.controller step 23 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:48,957 INFO pysimbay.filter.ray_controller.controller step 23 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:49,970 INFO pysimbay.filter.ray_controller.controller step 24 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:49,975 INFO pysimbay.filter.ray_controller.controller step 24 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:50,988 INFO pysimbay.filter.ray_controller.controller step 25 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:50,994 INFO pysimbay.filter.ray_controller.controller step 25 done: 5.5ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:52,007 INFO pysimbay.filter.ray_controller.controller step 26 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:52,013 INFO pysimbay.filter.ray_controller.controller step 26 done: 5.4ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:53,026 INFO pysimbay.filter.ray_controller.controller step 27 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:53,032 INFO pysimbay.filter.ray_controller.controller step 27 done: 5.7ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:54,045 INFO pysimbay.filter.ray_controller.controller step 28 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:54,050 INFO pysimbay.filter.ray_controller.controller step 28 done: 5.7ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:55,064 INFO pysimbay.filter.ray_controller.controller step 29 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:55,069 INFO pysimbay.filter.ray_controller.controller step 29 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:56,083 INFO pysimbay.filter.ray_controller.controller step 30 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:56,088 INFO pysimbay.filter.ray_controller.controller step 30 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:57,102 INFO pysimbay.filter.ray_controller.controller step 31 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:57,108 INFO pysimbay.filter.ray_controller.controller step 31 done: 6.0ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:58,121 INFO pysimbay.filter.ray_controller.controller step 32 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:58,127 INFO pysimbay.filter.ray_controller.controller step 32 done: 5.5ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:59,140 INFO pysimbay.filter.ray_controller.controller step 33 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:16:59,146 INFO pysimbay.filter.ray_controller.controller step 33 done: 5.8ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:00,160 INFO pysimbay.filter.ray_controller.controller step 34 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:00,166 INFO pysimbay.filter.ray_controller.controller step 34 done: 5.8ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:01,180 INFO pysimbay.filter.ray_controller.controller step 35 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:01,185 INFO pysimbay.filter.ray_controller.controller step 35 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:02,199 INFO pysimbay.filter.ray_controller.controller step 36 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:02,204 INFO pysimbay.filter.ray_controller.controller step 36 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:03,219 INFO pysimbay.filter.ray_controller.controller step 37 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:03,224 INFO pysimbay.filter.ray_controller.controller step 37 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:04,239 INFO pysimbay.filter.ray_controller.controller step 38 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:04,244 INFO pysimbay.filter.ray_controller.controller step 38 done: 5.5ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:05,258 INFO pysimbay.filter.ray_controller.controller step 39 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:05,263 INFO pysimbay.filter.ray_controller.controller step 39 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:06,278 INFO pysimbay.filter.ray_controller.controller step 40 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:06,284 INFO pysimbay.filter.ray_controller.controller step 40 done: 6.1ms predict=1.0ms likelihood=1.1ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:07,300 INFO pysimbay.filter.ray_controller.controller step 41 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:07,305 INFO pysimbay.filter.ray_controller.controller step 41 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:08,318 INFO pysimbay.filter.ray_controller.controller step 42 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:08,323 INFO pysimbay.filter.ray_controller.controller step 42 done: 4.7ms predict=0.8ms likelihood=0.7ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:09,337 INFO pysimbay.filter.ray_controller.controller step 43 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:09,344 INFO pysimbay.filter.ray_controller.controller step 43 done: 6.8ms predict=1.0ms likelihood=0.8ms resample=1.4ms resampled=True
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:10,359 INFO pysimbay.filter.ray_controller.controller step 44 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:10,365 INFO pysimbay.filter.ray_controller.controller step 44 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:11,379 INFO pysimbay.filter.ray_controller.controller step 45 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:11,385 INFO pysimbay.filter.ray_controller.controller step 45 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:12,400 INFO pysimbay.filter.ray_controller.controller step 46 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:12,405 INFO pysimbay.filter.ray_controller.controller step 46 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:13,419 INFO pysimbay.filter.ray_controller.controller step 47 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:13,425 INFO pysimbay.filter.ray_controller.controller step 47 done: 5.8ms predict=1.0ms likelihood=0.8ms resample=0.1ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:14,441 INFO pysimbay.filter.ray_controller.controller step 48 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:14,447 INFO pysimbay.filter.ray_controller.controller step 48 done: 5.4ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:15,461 INFO pysimbay.filter.ray_controller.controller step 49 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:15,466 INFO pysimbay.filter.ray_controller.controller step 49 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:16,483 INFO pysimbay.filter.ray_controller.controller step 50 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:16,489 INFO pysimbay.filter.ray_controller.controller step 50 done: 5.8ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:17,503 INFO pysimbay.filter.ray_controller.controller step 51 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:17,509 INFO pysimbay.filter.ray_controller.controller step 51 done: 5.1ms predict=0.8ms likelihood=0.8ms resample=0.1ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:18,522 INFO pysimbay.filter.ray_controller.controller step 52 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:18,528 INFO pysimbay.filter.ray_controller.controller step 52 done: 5.9ms predict=1.3ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:19,543 INFO pysimbay.filter.ray_controller.controller step 53 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:19,548 INFO pysimbay.filter.ray_controller.controller step 53 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:20,563 INFO pysimbay.filter.ray_controller.controller step 54 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:20,569 INFO pysimbay.filter.ray_controller.controller step 54 done: 5.4ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:21,585 INFO pysimbay.filter.ray_controller.controller step 55 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:21,591 INFO pysimbay.filter.ray_controller.controller step 55 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:22,606 INFO pysimbay.filter.ray_controller.controller step 56 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:22,611 INFO pysimbay.filter.ray_controller.controller step 56 done: 5.1ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:23,625 INFO pysimbay.filter.ray_controller.controller step 57 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:23,630 INFO pysimbay.filter.ray_controller.controller step 57 done: 5.3ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:24,645 INFO pysimbay.filter.ray_controller.controller step 58 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:24,651 INFO pysimbay.filter.ray_controller.controller step 58 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:25,667 INFO pysimbay.filter.ray_controller.controller step 59 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:25,672 INFO pysimbay.filter.ray_controller.controller step 59 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:26,688 INFO pysimbay.filter.ray_controller.controller step 60 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:26,694 INFO pysimbay.filter.ray_controller.controller step 60 done: 5.3ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:27,709 INFO pysimbay.filter.ray_controller.controller step 61 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:27,716 INFO pysimbay.filter.ray_controller.controller step 61 done: 6.8ms predict=1.1ms likelihood=1.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:28,731 INFO pysimbay.filter.ray_controller.controller step 62 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:28,735 INFO pysimbay.filter.ray_controller.controller step 62 done: 4.7ms predict=0.8ms likelihood=0.7ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:29,752 INFO pysimbay.filter.ray_controller.controller step 63 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:29,757 INFO pysimbay.filter.ray_controller.controller step 63 done: 5.7ms predict=1.0ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:30,773 INFO pysimbay.filter.ray_controller.controller step 64 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:30,777 INFO pysimbay.filter.ray_controller.controller step 64 done: 4.9ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:31,793 INFO pysimbay.filter.ray_controller.controller step 65 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:31,798 INFO pysimbay.filter.ray_controller.controller step 65 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:32,814 INFO pysimbay.filter.ray_controller.controller step 66 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:32,819 INFO pysimbay.filter.ray_controller.controller step 66 done: 5.1ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:33,834 INFO pysimbay.filter.ray_controller.controller step 67 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:33,840 INFO pysimbay.filter.ray_controller.controller step 67 done: 5.8ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:34,856 INFO pysimbay.filter.ray_controller.controller step 68 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:34,863 INFO pysimbay.filter.ray_controller.controller step 68 done: 6.5ms predict=1.1ms likelihood=1.4ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:35,880 INFO pysimbay.filter.ray_controller.controller step 69 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:35,885 INFO pysimbay.filter.ray_controller.controller step 69 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:36,901 INFO pysimbay.filter.ray_controller.controller step 70 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:36,906 INFO pysimbay.filter.ray_controller.controller step 70 done: 5.0ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:37,921 INFO pysimbay.filter.ray_controller.controller step 71 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:37,926 INFO pysimbay.filter.ray_controller.controller step 71 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:38,942 INFO pysimbay.filter.ray_controller.controller step 72 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:38,947 INFO pysimbay.filter.ray_controller.controller step 72 done: 5.4ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:39,964 INFO pysimbay.filter.ray_controller.controller step 73 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:39,969 INFO pysimbay.filter.ray_controller.controller step 73 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:40,985 INFO pysimbay.filter.ray_controller.controller step 74 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:40,991 INFO pysimbay.filter.ray_controller.controller step 74 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:42,008 INFO pysimbay.filter.ray_controller.controller step 75 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:42,014 INFO pysimbay.filter.ray_controller.controller step 75 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:43,030 INFO pysimbay.filter.ray_controller.controller step 76 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:43,036 INFO pysimbay.filter.ray_controller.controller step 76 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:44,052 INFO pysimbay.filter.ray_controller.controller step 77 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:44,058 INFO pysimbay.filter.ray_controller.controller step 77 done: 5.3ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:45,074 INFO pysimbay.filter.ray_controller.controller step 78 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:45,080 INFO pysimbay.filter.ray_controller.controller step 78 done: 5.7ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:46,096 INFO pysimbay.filter.ray_controller.controller step 79 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:46,102 INFO pysimbay.filter.ray_controller.controller step 79 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:47,118 INFO pysimbay.filter.ray_controller.controller step 80 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:47,123 INFO pysimbay.filter.ray_controller.controller step 80 done: 5.0ms predict=0.8ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:48,139 INFO pysimbay.filter.ray_controller.controller step 81 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:48,145 INFO pysimbay.filter.ray_controller.controller step 81 done: 5.5ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:49,162 INFO pysimbay.filter.ray_controller.controller step 82 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:49,168 INFO pysimbay.filter.ray_controller.controller step 82 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:50,185 INFO pysimbay.filter.ray_controller.controller step 83 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:50,190 INFO pysimbay.filter.ray_controller.controller step 83 done: 5.4ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:51,207 INFO pysimbay.filter.ray_controller.controller step 84 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:51,212 INFO pysimbay.filter.ray_controller.controller step 84 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:52,229 INFO pysimbay.filter.ray_controller.controller step 85 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:52,235 INFO pysimbay.filter.ray_controller.controller step 85 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:53,252 INFO pysimbay.filter.ray_controller.controller step 86 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:53,257 INFO pysimbay.filter.ray_controller.controller step 86 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:54,273 INFO pysimbay.filter.ray_controller.controller step 87 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:54,278 INFO pysimbay.filter.ray_controller.controller step 87 done: 4.9ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:55,295 INFO pysimbay.filter.ray_controller.controller step 88 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:55,301 INFO pysimbay.filter.ray_controller.controller step 88 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:56,318 INFO pysimbay.filter.ray_controller.controller step 89 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:56,323 INFO pysimbay.filter.ray_controller.controller step 89 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:57,339 INFO pysimbay.filter.ray_controller.controller step 90 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:57,344 INFO pysimbay.filter.ray_controller.controller step 90 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:58,362 INFO pysimbay.filter.ray_controller.controller step 91 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:58,367 INFO pysimbay.filter.ray_controller.controller step 91 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:59,385 INFO pysimbay.filter.ray_controller.controller step 92 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:17:59,390 INFO pysimbay.filter.ray_controller.controller step 92 done: 5.4ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:00,408 INFO pysimbay.filter.ray_controller.controller step 93 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:00,413 INFO pysimbay.filter.ray_controller.controller step 93 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:01,431 INFO pysimbay.filter.ray_controller.controller step 94 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:01,437 INFO pysimbay.filter.ray_controller.controller step 94 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:02,454 INFO pysimbay.filter.ray_controller.controller step 95 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:02,460 INFO pysimbay.filter.ray_controller.controller step 95 done: 5.8ms predict=1.0ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:03,478 INFO pysimbay.filter.ray_controller.controller step 96 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:03,483 INFO pysimbay.filter.ray_controller.controller step 96 done: 5.7ms predict=1.2ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:04,501 INFO pysimbay.filter.ray_controller.controller step 97 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:04,506 INFO pysimbay.filter.ray_controller.controller step 97 done: 5.0ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:05,523 INFO pysimbay.filter.ray_controller.controller step 98 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:05,528 INFO pysimbay.filter.ray_controller.controller step 98 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:06,546 INFO pysimbay.filter.ray_controller.controller step 99 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:06,552 INFO pysimbay.filter.ray_controller.controller step 99 done: 5.4ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:07,570 INFO pysimbay.filter.ray_controller.controller step 100 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:07,575 INFO pysimbay.filter.ray_controller.controller step 100 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:08,593 INFO pysimbay.filter.ray_controller.controller step 101 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:08,599 INFO pysimbay.filter.ray_controller.controller step 101 done: 5.8ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:09,616 INFO pysimbay.filter.ray_controller.controller step 102 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:09,622 INFO pysimbay.filter.ray_controller.controller step 102 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:10,640 INFO pysimbay.filter.ray_controller.controller step 103 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:10,645 INFO pysimbay.filter.ray_controller.controller step 103 done: 5.4ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:11,664 INFO pysimbay.filter.ray_controller.controller step 104 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:11,669 INFO pysimbay.filter.ray_controller.controller step 104 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:12,688 INFO pysimbay.filter.ray_controller.controller step 105 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:12,694 INFO pysimbay.filter.ray_controller.controller step 105 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:13,713 INFO pysimbay.filter.ray_controller.controller step 106 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:13,718 INFO pysimbay.filter.ray_controller.controller step 106 done: 5.6ms predict=0.9ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:14,736 INFO pysimbay.filter.ray_controller.controller step 107 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:14,742 INFO pysimbay.filter.ray_controller.controller step 107 done: 5.6ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:15,761 INFO pysimbay.filter.ray_controller.controller step 108 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:15,766 INFO pysimbay.filter.ray_controller.controller step 108 done: 5.6ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:16,786 INFO pysimbay.filter.ray_controller.controller step 109 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:16,791 INFO pysimbay.filter.ray_controller.controller step 109 done: 5.9ms predict=1.2ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:17,810 INFO pysimbay.filter.ray_controller.controller step 110 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:17,815 INFO pysimbay.filter.ray_controller.controller step 110 done: 4.8ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:18,832 INFO pysimbay.filter.ray_controller.controller step 111 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:18,838 INFO pysimbay.filter.ray_controller.controller step 111 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:19,856 INFO pysimbay.filter.ray_controller.controller step 112 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:19,862 INFO pysimbay.filter.ray_controller.controller step 112 done: 6.1ms predict=1.2ms likelihood=1.1ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:20,883 INFO pysimbay.filter.ray_controller.controller step 113 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:20,888 INFO pysimbay.filter.ray_controller.controller step 113 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:21,907 INFO pysimbay.filter.ray_controller.controller step 114 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:21,912 INFO pysimbay.filter.ray_controller.controller step 114 done: 5.1ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:22,931 INFO pysimbay.filter.ray_controller.controller step 115 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:22,936 INFO pysimbay.filter.ray_controller.controller step 115 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:23,955 INFO pysimbay.filter.ray_controller.controller step 116 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:23,961 INFO pysimbay.filter.ray_controller.controller step 116 done: 5.8ms predict=1.0ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:24,982 INFO pysimbay.filter.ray_controller.controller step 117 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:24,987 INFO pysimbay.filter.ray_controller.controller step 117 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:26,006 INFO pysimbay.filter.ray_controller.controller step 118 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:26,012 INFO pysimbay.filter.ray_controller.controller step 118 done: 5.6ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:27,031 INFO pysimbay.filter.ray_controller.controller step 119 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:27,037 INFO pysimbay.filter.ray_controller.controller step 119 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:28,056 INFO pysimbay.filter.ray_controller.controller step 120 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:28,061 INFO pysimbay.filter.ray_controller.controller step 120 done: 5.0ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:29,079 INFO pysimbay.filter.ray_controller.controller step 121 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:29,085 INFO pysimbay.filter.ray_controller.controller step 121 done: 5.7ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:30,107 INFO pysimbay.filter.ray_controller.controller step 122 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:30,113 INFO pysimbay.filter.ray_controller.controller step 122 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:31,132 INFO pysimbay.filter.ray_controller.controller step 123 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:31,137 INFO pysimbay.filter.ray_controller.controller step 123 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:32,157 INFO pysimbay.filter.ray_controller.controller step 124 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:32,162 INFO pysimbay.filter.ray_controller.controller step 124 done: 5.1ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:33,180 INFO pysimbay.filter.ray_controller.controller step 125 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:33,185 INFO pysimbay.filter.ray_controller.controller step 125 done: 5.7ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:34,205 INFO pysimbay.filter.ray_controller.controller step 126 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:34,211 INFO pysimbay.filter.ray_controller.controller step 126 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:35,230 INFO pysimbay.filter.ray_controller.controller step 127 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:35,235 INFO pysimbay.filter.ray_controller.controller step 127 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:36,254 INFO pysimbay.filter.ray_controller.controller step 128 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:36,259 INFO pysimbay.filter.ray_controller.controller step 128 done: 5.4ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:37,280 INFO pysimbay.filter.ray_controller.controller step 129 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:37,286 INFO pysimbay.filter.ray_controller.controller step 129 done: 5.8ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:38,307 INFO pysimbay.filter.ray_controller.controller step 130 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:38,312 INFO pysimbay.filter.ray_controller.controller step 130 done: 4.9ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:39,333 INFO pysimbay.filter.ray_controller.controller step 131 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:39,338 INFO pysimbay.filter.ray_controller.controller step 131 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:40,360 INFO pysimbay.filter.ray_controller.controller step 132 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:40,365 INFO pysimbay.filter.ray_controller.controller step 132 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:41,387 INFO pysimbay.filter.ray_controller.controller step 133 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:41,392 INFO pysimbay.filter.ray_controller.controller step 133 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:42,414 INFO pysimbay.filter.ray_controller.controller step 134 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:42,420 INFO pysimbay.filter.ray_controller.controller step 134 done: 5.6ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:43,441 INFO pysimbay.filter.ray_controller.controller step 135 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:43,446 INFO pysimbay.filter.ray_controller.controller step 135 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:44,468 INFO pysimbay.filter.ray_controller.controller step 136 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:44,473 INFO pysimbay.filter.ray_controller.controller step 136 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:45,495 INFO pysimbay.filter.ray_controller.controller step 137 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:45,501 INFO pysimbay.filter.ray_controller.controller step 137 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:46,522 INFO pysimbay.filter.ray_controller.controller step 138 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:46,528 INFO pysimbay.filter.ray_controller.controller step 138 done: 5.4ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:47,549 INFO pysimbay.filter.ray_controller.controller step 139 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:47,555 INFO pysimbay.filter.ray_controller.controller step 139 done: 5.5ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:48,580 INFO pysimbay.filter.ray_controller.controller step 140 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:48,585 INFO pysimbay.filter.ray_controller.controller step 140 done: 5.6ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:49,613 INFO pysimbay.filter.ray_controller.controller step 141 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:49,619 INFO pysimbay.filter.ray_controller.controller step 141 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:50,641 INFO pysimbay.filter.ray_controller.controller step 142 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:50,646 INFO pysimbay.filter.ray_controller.controller step 142 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:51,668 INFO pysimbay.filter.ray_controller.controller step 143 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:51,673 INFO pysimbay.filter.ray_controller.controller step 143 done: 5.0ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:52,693 INFO pysimbay.filter.ray_controller.controller step 144 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:52,698 INFO pysimbay.filter.ray_controller.controller step 144 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:53,721 INFO pysimbay.filter.ray_controller.controller step 145 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:53,727 INFO pysimbay.filter.ray_controller.controller step 145 done: 6.0ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:54,752 INFO pysimbay.filter.ray_controller.controller step 146 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:54,757 INFO pysimbay.filter.ray_controller.controller step 146 done: 5.6ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:55,779 INFO pysimbay.filter.ray_controller.controller step 147 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:55,784 INFO pysimbay.filter.ray_controller.controller step 147 done: 5.2ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:56,805 INFO pysimbay.filter.ray_controller.controller step 148 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:56,811 INFO pysimbay.filter.ray_controller.controller step 148 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:57,833 INFO pysimbay.filter.ray_controller.controller step 149 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:57,838 INFO pysimbay.filter.ray_controller.controller step 149 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:58,860 INFO pysimbay.filter.ray_controller.controller step 150 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:58,865 INFO pysimbay.filter.ray_controller.controller step 150 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:59,888 INFO pysimbay.filter.ray_controller.controller step 151 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:18:59,893 INFO pysimbay.filter.ray_controller.controller step 151 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:00,915 INFO pysimbay.filter.ray_controller.controller step 152 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:00,920 INFO pysimbay.filter.ray_controller.controller step 152 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:01,943 INFO pysimbay.filter.ray_controller.controller step 153 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:01,948 INFO pysimbay.filter.ray_controller.controller step 153 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:02,970 INFO pysimbay.filter.ray_controller.controller step 154 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:02,975 INFO pysimbay.filter.ray_controller.controller step 154 done: 5.4ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:03,998 INFO pysimbay.filter.ray_controller.controller step 155 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:04,004 INFO pysimbay.filter.ray_controller.controller step 155 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:05,026 INFO pysimbay.filter.ray_controller.controller step 156 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:05,031 INFO pysimbay.filter.ray_controller.controller step 156 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:06,053 INFO pysimbay.filter.ray_controller.controller step 157 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:06,059 INFO pysimbay.filter.ray_controller.controller step 157 done: 5.4ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:07,081 INFO pysimbay.filter.ray_controller.controller step 158 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:07,087 INFO pysimbay.filter.ray_controller.controller step 158 done: 5.7ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:08,110 INFO pysimbay.filter.ray_controller.controller step 159 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:08,115 INFO pysimbay.filter.ray_controller.controller step 159 done: 4.9ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:09,136 INFO pysimbay.filter.ray_controller.controller step 160 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:09,142 INFO pysimbay.filter.ray_controller.controller step 160 done: 5.7ms predict=1.0ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:10,164 INFO pysimbay.filter.ray_controller.controller step 161 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:10,169 INFO pysimbay.filter.ray_controller.controller step 161 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:11,192 INFO pysimbay.filter.ray_controller.controller step 162 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:11,198 INFO pysimbay.filter.ray_controller.controller step 162 done: 5.6ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:12,221 INFO pysimbay.filter.ray_controller.controller step 163 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:12,227 INFO pysimbay.filter.ray_controller.controller step 163 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:13,250 INFO pysimbay.filter.ray_controller.controller step 164 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:13,255 INFO pysimbay.filter.ray_controller.controller step 164 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:14,279 INFO pysimbay.filter.ray_controller.controller step 165 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:14,284 INFO pysimbay.filter.ray_controller.controller step 165 done: 5.4ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:15,307 INFO pysimbay.filter.ray_controller.controller step 166 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:15,312 INFO pysimbay.filter.ray_controller.controller step 166 done: 5.1ms predict=0.8ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:16,334 INFO pysimbay.filter.ray_controller.controller step 167 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:16,339 INFO pysimbay.filter.ray_controller.controller step 167 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:17,363 INFO pysimbay.filter.ray_controller.controller step 168 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:17,368 INFO pysimbay.filter.ray_controller.controller step 168 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:18,391 INFO pysimbay.filter.ray_controller.controller step 169 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:18,396 INFO pysimbay.filter.ray_controller.controller step 169 done: 5.5ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:19,420 INFO pysimbay.filter.ray_controller.controller step 170 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:19,425 INFO pysimbay.filter.ray_controller.controller step 170 done: 5.2ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:20,448 INFO pysimbay.filter.ray_controller.controller step 171 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:20,453 INFO pysimbay.filter.ray_controller.controller step 171 done: 5.5ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:21,477 INFO pysimbay.filter.ray_controller.controller step 172 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:21,483 INFO pysimbay.filter.ray_controller.controller step 172 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:22,507 INFO pysimbay.filter.ray_controller.controller step 173 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:22,512 INFO pysimbay.filter.ray_controller.controller step 173 done: 5.4ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:23,535 INFO pysimbay.filter.ray_controller.controller step 174 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:23,540 INFO pysimbay.filter.ray_controller.controller step 174 done: 5.7ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:24,566 INFO pysimbay.filter.ray_controller.controller step 175 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:24,572 INFO pysimbay.filter.ray_controller.controller step 175 done: 5.4ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:25,595 INFO pysimbay.filter.ray_controller.controller step 176 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:25,599 INFO pysimbay.filter.ray_controller.controller step 176 done: 4.9ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:26,625 INFO pysimbay.filter.ray_controller.controller step 177 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:26,630 INFO pysimbay.filter.ray_controller.controller step 177 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:27,654 INFO pysimbay.filter.ray_controller.controller step 178 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:27,660 INFO pysimbay.filter.ray_controller.controller step 178 done: 5.5ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:28,683 INFO pysimbay.filter.ray_controller.controller step 179 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:28,688 INFO pysimbay.filter.ray_controller.controller step 179 done: 5.2ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:29,711 INFO pysimbay.filter.ray_controller.controller step 180 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:29,716 INFO pysimbay.filter.ray_controller.controller step 180 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:30,740 INFO pysimbay.filter.ray_controller.controller step 181 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:30,746 INFO pysimbay.filter.ray_controller.controller step 181 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:31,769 INFO pysimbay.filter.ray_controller.controller step 182 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:31,774 INFO pysimbay.filter.ray_controller.controller step 182 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:32,817 INFO pysimbay.filter.ray_controller.controller step 183 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:32,822 INFO pysimbay.filter.ray_controller.controller step 183 done: 5.7ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:33,847 INFO pysimbay.filter.ray_controller.controller step 184 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:33,852 INFO pysimbay.filter.ray_controller.controller step 184 done: 5.6ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:34,877 INFO pysimbay.filter.ray_controller.controller step 185 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:34,882 INFO pysimbay.filter.ray_controller.controller step 185 done: 5.6ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:35,907 INFO pysimbay.filter.ray_controller.controller step 186 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:35,912 INFO pysimbay.filter.ray_controller.controller step 186 done: 5.5ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:36,936 INFO pysimbay.filter.ray_controller.controller step 187 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:36,940 INFO pysimbay.filter.ray_controller.controller step 187 done: 4.6ms predict=0.8ms likelihood=0.7ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:37,963 INFO pysimbay.filter.ray_controller.controller step 188 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:37,968 INFO pysimbay.filter.ray_controller.controller step 188 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:38,993 INFO pysimbay.filter.ray_controller.controller step 189 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:39,000 INFO pysimbay.filter.ray_controller.controller step 189 done: 6.9ms predict=1.4ms likelihood=1.3ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:40,031 INFO pysimbay.filter.ray_controller.controller step 190 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:40,036 INFO pysimbay.filter.ray_controller.controller step 190 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:41,060 INFO pysimbay.filter.ray_controller.controller step 191 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:41,066 INFO pysimbay.filter.ray_controller.controller step 191 done: 5.9ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:42,089 INFO pysimbay.filter.ray_controller.controller step 192 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:42,094 INFO pysimbay.filter.ray_controller.controller step 192 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:43,119 INFO pysimbay.filter.ray_controller.controller step 193 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:43,125 INFO pysimbay.filter.ray_controller.controller step 193 done: 5.4ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:44,150 INFO pysimbay.filter.ray_controller.controller step 194 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:44,156 INFO pysimbay.filter.ray_controller.controller step 194 done: 5.9ms predict=0.9ms likelihood=1.2ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:45,180 INFO pysimbay.filter.ray_controller.controller step 195 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:45,186 INFO pysimbay.filter.ray_controller.controller step 195 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:46,211 INFO pysimbay.filter.ray_controller.controller step 196 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:46,216 INFO pysimbay.filter.ray_controller.controller step 196 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:47,241 INFO pysimbay.filter.ray_controller.controller step 197 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:47,247 INFO pysimbay.filter.ray_controller.controller step 197 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:48,272 INFO pysimbay.filter.ray_controller.controller step 198 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:48,277 INFO pysimbay.filter.ray_controller.controller step 198 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:49,303 INFO pysimbay.filter.ray_controller.controller step 199 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:49,308 INFO pysimbay.filter.ray_controller.controller step 199 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:50,335 INFO pysimbay.filter.ray_controller.controller step 200 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:50,340 INFO pysimbay.filter.ray_controller.controller step 200 done: 5.2ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:51,366 INFO pysimbay.filter.ray_controller.controller step 201 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:51,371 INFO pysimbay.filter.ray_controller.controller step 201 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:52,396 INFO pysimbay.filter.ray_controller.controller step 202 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:52,401 INFO pysimbay.filter.ray_controller.controller step 202 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:53,426 INFO pysimbay.filter.ray_controller.controller step 203 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:53,431 INFO pysimbay.filter.ray_controller.controller step 203 done: 5.6ms predict=1.2ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:54,456 INFO pysimbay.filter.ray_controller.controller step 204 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:54,462 INFO pysimbay.filter.ray_controller.controller step 204 done: 5.8ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:55,487 INFO pysimbay.filter.ray_controller.controller step 205 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:55,492 INFO pysimbay.filter.ray_controller.controller step 205 done: 5.1ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:56,516 INFO pysimbay.filter.ray_controller.controller step 206 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:56,521 INFO pysimbay.filter.ray_controller.controller step 206 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:57,547 INFO pysimbay.filter.ray_controller.controller step 207 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:57,553 INFO pysimbay.filter.ray_controller.controller step 207 done: 5.9ms predict=1.0ms likelihood=1.1ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:58,577 INFO pysimbay.filter.ray_controller.controller step 208 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:58,583 INFO pysimbay.filter.ray_controller.controller step 208 done: 5.3ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:59,615 INFO pysimbay.filter.ray_controller.controller step 209 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:19:59,620 INFO pysimbay.filter.ray_controller.controller step 209 done: 5.4ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:00,646 INFO pysimbay.filter.ray_controller.controller step 210 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:00,651 INFO pysimbay.filter.ray_controller.controller step 210 done: 5.2ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:01,676 INFO pysimbay.filter.ray_controller.controller step 211 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:01,681 INFO pysimbay.filter.ray_controller.controller step 211 done: 5.5ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:02,706 INFO pysimbay.filter.ray_controller.controller step 212 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:02,711 INFO pysimbay.filter.ray_controller.controller step 212 done: 5.6ms predict=0.9ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:03,737 INFO pysimbay.filter.ray_controller.controller step 213 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:03,742 INFO pysimbay.filter.ray_controller.controller step 213 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:04,768 INFO pysimbay.filter.ray_controller.controller step 214 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:04,773 INFO pysimbay.filter.ray_controller.controller step 214 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:05,800 INFO pysimbay.filter.ray_controller.controller step 215 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:05,806 INFO pysimbay.filter.ray_controller.controller step 215 done: 5.6ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:06,832 INFO pysimbay.filter.ray_controller.controller step 216 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:06,837 INFO pysimbay.filter.ray_controller.controller step 216 done: 5.4ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:07,863 INFO pysimbay.filter.ray_controller.controller step 217 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:07,868 INFO pysimbay.filter.ray_controller.controller step 217 done: 4.9ms predict=0.9ms likelihood=0.7ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:08,892 INFO pysimbay.filter.ray_controller.controller step 218 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:08,897 INFO pysimbay.filter.ray_controller.controller step 218 done: 5.4ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:09,925 INFO pysimbay.filter.ray_controller.controller step 219 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:09,931 INFO pysimbay.filter.ray_controller.controller step 219 done: 6.0ms predict=1.0ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:10,957 INFO pysimbay.filter.ray_controller.controller step 220 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:10,962 INFO pysimbay.filter.ray_controller.controller step 220 done: 5.3ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:11,988 INFO pysimbay.filter.ray_controller.controller step 221 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:11,994 INFO pysimbay.filter.ray_controller.controller step 221 done: 5.7ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:13,019 INFO pysimbay.filter.ray_controller.controller step 222 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:13,024 INFO pysimbay.filter.ray_controller.controller step 222 done: 5.0ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:14,049 INFO pysimbay.filter.ray_controller.controller step 223 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:14,054 INFO pysimbay.filter.ray_controller.controller step 223 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:15,081 INFO pysimbay.filter.ray_controller.controller step 224 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:15,086 INFO pysimbay.filter.ray_controller.controller step 224 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:16,113 INFO pysimbay.filter.ray_controller.controller step 225 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:16,118 INFO pysimbay.filter.ray_controller.controller step 225 done: 5.1ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:17,143 INFO pysimbay.filter.ray_controller.controller step 226 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:17,148 INFO pysimbay.filter.ray_controller.controller step 226 done: 5.2ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:18,172 INFO pysimbay.filter.ray_controller.controller step 227 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:18,177 INFO pysimbay.filter.ray_controller.controller step 227 done: 5.5ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:19,204 INFO pysimbay.filter.ray_controller.controller step 228 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:19,210 INFO pysimbay.filter.ray_controller.controller step 228 done: 6.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:20,236 INFO pysimbay.filter.ray_controller.controller step 229 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:20,242 INFO pysimbay.filter.ray_controller.controller step 229 done: 5.8ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:21,268 INFO pysimbay.filter.ray_controller.controller step 230 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:21,274 INFO pysimbay.filter.ray_controller.controller step 230 done: 5.8ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:22,303 INFO pysimbay.filter.ray_controller.controller step 231 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:22,309 INFO pysimbay.filter.ray_controller.controller step 231 done: 5.6ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:23,338 INFO pysimbay.filter.ray_controller.controller step 232 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:23,343 INFO pysimbay.filter.ray_controller.controller step 232 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:24,370 INFO pysimbay.filter.ray_controller.controller step 233 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:24,376 INFO pysimbay.filter.ray_controller.controller step 233 done: 6.1ms predict=1.1ms likelihood=1.0ms resample=0.1ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:25,401 INFO pysimbay.filter.ray_controller.controller step 234 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:25,406 INFO pysimbay.filter.ray_controller.controller step 234 done: 4.7ms predict=0.8ms likelihood=0.7ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:26,432 INFO pysimbay.filter.ray_controller.controller step 235 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:26,437 INFO pysimbay.filter.ray_controller.controller step 235 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:27,465 INFO pysimbay.filter.ray_controller.controller step 236 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:27,470 INFO pysimbay.filter.ray_controller.controller step 236 done: 5.4ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:28,497 INFO pysimbay.filter.ray_controller.controller step 237 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:28,504 INFO pysimbay.filter.ray_controller.controller step 237 done: 6.1ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:29,536 INFO pysimbay.filter.ray_controller.controller step 238 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:29,541 INFO pysimbay.filter.ray_controller.controller step 238 done: 5.7ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:30,569 INFO pysimbay.filter.ray_controller.controller step 239 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:30,575 INFO pysimbay.filter.ray_controller.controller step 239 done: 5.3ms predict=0.9ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:31,602 INFO pysimbay.filter.ray_controller.controller step 240 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:31,607 INFO pysimbay.filter.ray_controller.controller step 240 done: 5.6ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:32,635 INFO pysimbay.filter.ray_controller.controller step 241 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:32,640 INFO pysimbay.filter.ray_controller.controller step 241 done: 5.3ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:33,667 INFO pysimbay.filter.ray_controller.controller step 242 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:33,672 INFO pysimbay.filter.ray_controller.controller step 242 done: 4.9ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:34,699 INFO pysimbay.filter.ray_controller.controller step 243 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:34,705 INFO pysimbay.filter.ray_controller.controller step 243 done: 5.4ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:35,745 INFO pysimbay.filter.ray_controller.controller step 244 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:35,750 INFO pysimbay.filter.ray_controller.controller step 244 done: 5.6ms predict=1.1ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:36,777 INFO pysimbay.filter.ray_controller.controller step 245 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:36,783 INFO pysimbay.filter.ray_controller.controller step 245 done: 5.4ms predict=0.9ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:37,810 INFO pysimbay.filter.ray_controller.controller step 246 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:37,815 INFO pysimbay.filter.ray_controller.controller step 246 done: 5.6ms predict=1.0ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:38,845 INFO pysimbay.filter.ray_controller.controller step 247 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:38,850 INFO pysimbay.filter.ray_controller.controller step 247 done: 5.5ms predict=1.1ms likelihood=1.0ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:39,879 INFO pysimbay.filter.ray_controller.controller step 248 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:39,884 INFO pysimbay.filter.ray_controller.controller step 248 done: 5.2ms predict=1.0ms likelihood=0.9ms resample=0.0ms resampled=False
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:40,910 INFO pysimbay.filter.ray_controller.controller step 249 start
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:40,916 INFO pysimbay.filter.ray_controller.controller step 249 done: 5.7ms predict=1.0ms likelihood=0.8ms resample=0.0ms resampled=False
+[36m(_RemoteWorker pid=851, ip=10.42.0.28)[0m 2026-06-13 16:20:41,947 INFO pysimbay.filter.ray_worker.worker.1 shard 1 closing: cpu=673.6MB gpu=0.0MB samples=254
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:41,948 INFO pysimbay.tracing Flushing PySimbay OpenTelemetry traces
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m [pysimbay.tracing] Flushing PySimbay OpenTelemetry traces
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:41,948 INFO pysimbay.tracing tracing health status=healthy flush=completed provider=TracerProvider pid=850
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m [pysimbay.tracing] tracing health status=healthy flush=completed provider=TracerProvider pid=850
+[36m(_ControllerActor pid=850, ip=10.42.0.28)[0m 2026-06-13 16:20:41,950 INFO pysimbay.filter.ray_controller.controller controller closing: cpu=673.6MB gpu=0.0MB samples=252
+[36m(_RemoteWorker pid=1925)[0m 2026-06-13 16:20:41,947 INFO pysimbay.filter.ray_worker.worker.0 shard 0 closing: cpu=1496.6MB gpu=0.0MB samples=254
+[Debug] run complete after 272.352s
+[Debug] printing measurement summary...
+[Debug] Measurement mean: 11.7656  (bias vs truth: -0.0002)
+[Debug] Measurement p05/p50/p95: 11.444 / 11.770 / 12.080
+[Debug] measurement summary complete in 0.001s
+[Debug] printing final results...
+
+========================================
+FINAL NEW API MASS ESTIMATION RESULTS
+========================================
+True Object Mass : 1.200 kg
+Filter Est. Mass : 1.200 kg
+Absolute Error   : 0.000411 kg
+Relative Error   : 0.000343
+========================================
+
+[Debug] final results complete in 0.000s
+[Debug] plotting estimation trace to demo/out/20260614_001609_new_api_n1000_steps250_mass.png...
+saved: demo/out/20260614_001609_new_api_n1000_steps250_mass.png
+resample events: 4 at steps [1, 7, 18, 44]
+[Debug] plotting complete in 0.152s
+[Debug] writing experiment result...
+EXPERIMENT_RUN_RESULT run_id=manual_p500_s1 experiment_id=manual sample_id=1 num_particles=1000 particles_per_actor=500 num_actors=2 gpu_per_actor=0.0 start_date=2026-06-13T23:16:09Z end_date=2026-06-13T23:20:42Z duration_seconds=272.504858 final_mass_estimate=1.199588743 absolute_error=0.000411257 relative_error=0.000342714 output_dir=demo/out log_file=demo/out/logs/manual_p500_s1.log
+[Debug] experiment result complete in 0.000s
+[Debug] updating experiments log...
+EXPERIMENT_TRACKER_UPDATED run_id=manual_p500_s1 experiments_log=demo/out/experiments_log.md
+[Debug] experiments log update complete in 0.004s

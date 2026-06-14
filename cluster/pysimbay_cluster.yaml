@@ -58,6 +58,11 @@ spec:
     #pod template
     template:
       spec:
+        # Use the NVIDIA container runtime so the driver, /dev/nvidia*,
+        # nvidia-smi and libnvidia-ml.so (NVML) are injected into the pod.
+        # Without this the GPU is allocated logically but NVML/CUDA — and
+        # therefore Ray's GPU node metrics — do not work.
+        runtimeClassName: nvidia
         containers:
         - name: ray-worker
           image: pysimbay-ray:local
