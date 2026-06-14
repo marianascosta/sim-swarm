@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import os
+import time
 
 import numpy as np
 
@@ -81,31 +82,23 @@ def run(
         inference_loop_stage_times_ms: list[dict[str, float]] = []
 
         for step in steps:
+            loop_start = time.perf_counter()
             control = problem.extract_control(step)
             observation = problem.extract_observation(robot, step)
             state = copy.deepcopy(step.state) if step.state else initial
             pf.step(control, observation, state)
+            total_ms = (time.perf_counter() - loop_start) * 1000.0
+            inference_loop_wall_times_ms.append(total_ms)
+            pf.record()
             if pf.latest_metrics is not None:
                 metrics = pf.latest_metrics
-                predict_time_ms = float(metrics.predict_time_ms)
-                estimate_time_ms = float(metrics.likelihood_time_ms)
-                normalize_time_ms = float(metrics.normalize_time_ms)
-                resample_time_ms = float(metrics.resample_time_ms)
-                total_ms = (
-                    predict_time_ms
-                    + estimate_time_ms
-                    + normalize_time_ms
-                    + resample_time_ms
-                )
-                inference_loop_wall_times_ms.append(total_ms)
                 inference_loop_stage_times_ms.append({
-                    "predict_time_ms": predict_time_ms,
-                    "estimate_time_ms": estimate_time_ms,
-                    "normalize_time_ms": normalize_time_ms,
-                    "resample_time_ms": resample_time_ms,
+                    "predict_time_ms": float(metrics.predict_time_ms),
+                    "estimate_time_ms": float(metrics.likelihood_time_ms),
+                    "normalize_time_ms": float(metrics.normalize_time_ms),
+                    "resample_time_ms": float(metrics.resample_time_ms),
                     "total_ms": total_ms,
                 })
-            pf.record()
 
         final_particles = pf.particles.copy()
         final_weights = pf.weights.copy()

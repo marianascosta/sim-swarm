@@ -24,6 +24,10 @@ class Backend:
     physics: Literal["cpu", "warp"] = "cpu"
     device: str | None = None
     particles_per_actor: int | None = None
+    # Exact number of Ray actors to use. Particles are distributed as evenly as
+    # possible (ceil for the first num_particles % num_actors actors, floor for
+    # the rest). Takes precedence over particles_per_actor when both are set.
+    num_actors: int | None = None
     ray_address: str | None = None
     gpus_per_actor: float | None = None
     cpus_per_actor: float | None = None

@@ -44,18 +44,21 @@ RAY_ADDRESS = os.environ.get("RAY_ADDRESS", "ray://127.0.0.1:10001")
 # Distributed sharding (benchmarks): NUM_WORKERS actors, GPU_PER_WORKER GPU each.
 NUM_WORKERS = int(os.environ.get("NUM_WORKERS", "1"))
 GPU_PER_WORKER = float(os.environ.get("GPU_PER_WORKER", "0.0"))
-PARTICLES_PER_ACTOR_DEFAULT = max(1, NUM_PARTICLES // NUM_WORKERS)
 _PARTICLES_PER_ACTOR_ENV = os.environ.get("PARTICLES_PER_ACTOR")
-PARTICLES_PER_ACTOR = (
+# If PARTICLES_PER_ACTOR is set explicitly, use the legacy per-actor strategy;
+# otherwise use the num_actors strategy so exactly NUM_WORKERS actors are spawned.
+PARTICLES_PER_ACTOR: int | None = (
     int(_PARTICLES_PER_ACTOR_ENV)
     if _PARTICLES_PER_ACTOR_ENV not in (None, "")
-    else PARTICLES_PER_ACTOR_DEFAULT
+    else None
 )
-EFFECTIVE_NUM_ACTORS = max(1, (NUM_PARTICLES + PARTICLES_PER_ACTOR - 1) // PARTICLES_PER_ACTOR)
-ACTOR_SHARD_SIZES = [
-    min(PARTICLES_PER_ACTOR, NUM_PARTICLES - offset)
-    for offset in range(0, NUM_PARTICLES, PARTICLES_PER_ACTOR)
-]
+NUM_ACTORS: int | None = None if PARTICLES_PER_ACTOR is not None else NUM_WORKERS
+# Derived display values (for logging / JSONL context only).
+if PARTICLES_PER_ACTOR is not None:
+    EFFECTIVE_NUM_ACTORS = max(1, (NUM_PARTICLES + PARTICLES_PER_ACTOR - 1) // PARTICLES_PER_ACTOR)
+else:
+    EFFECTIVE_NUM_ACTORS = NUM_WORKERS
+PARTICLES_PER_ACTOR_DEFAULT = max(1, NUM_PARTICLES // NUM_WORKERS)
 # Each worker runs a real simulation: "cpu" (MuJoCo) or "warp" (GPU). A real
 # model is required. For distributed runs MODEL must resolve on the worker
 # (e.g. the scene baked into the image at /serve_app/scene/scene.xml).
@@ -187,7 +190,7 @@ def _resolved_run_context(
             "particles_per_actor": PARTICLES_PER_ACTOR,
             "particles_per_actor_default": PARTICLES_PER_ACTOR_DEFAULT,
             "num_actors": EFFECTIVE_NUM_ACTORS,
-            "actor_shard_sizes": ACTOR_SHARD_SIZES,
+            "num_actors_strategy": "num_actors" if NUM_ACTORS is not None else "particles_per_actor",
             "cpus_per_actor": 1.0,
             "total_cpu_allocation": float(EFFECTIVE_NUM_ACTORS),
             "gpus_per_actor": GPU_PER_WORKER,
@@ -275,7 +278,7 @@ def _write_resource_row(
         "num_workers": EFFECTIVE_NUM_ACTORS,
         "num_actors": EFFECTIVE_NUM_ACTORS,
         "requested_num_workers": NUM_WORKERS,
-        "actor_shard_sizes": ACTOR_SHARD_SIZES,
+        "num_actors_strategy": "num_actors" if NUM_ACTORS is not None else "particles_per_actor",
         "particles_per_actor": PARTICLES_PER_ACTOR,
         "particles_per_actor_default": PARTICLES_PER_ACTOR_DEFAULT,
         "cpus_per_actor": 1.0,
@@ -363,6 +366,7 @@ def main() -> None:
         execution=EXECUTION,
         physics=PHYSICS,
         device=DEVICE,
+        num_actors=NUM_ACTORS,
         particles_per_actor=PARTICLES_PER_ACTOR,
         gpus_per_actor=GPU_PER_WORKER,
         cpus_per_actor=1.0,
@@ -372,9 +376,8 @@ def main() -> None:
     print(
         f"[Debug] execution={EXECUTION} physics={PHYSICS} "
         f"requested_workers={NUM_WORKERS} effective_actors={EFFECTIVE_NUM_ACTORS} "
-        f"particles/actor={PARTICLES_PER_ACTOR} "
+        f"particles_per_actor={PARTICLES_PER_ACTOR} num_actors={NUM_ACTORS} "
         f"default_particles/actor={PARTICLES_PER_ACTOR_DEFAULT} "
-        f"actor_shards={ACTOR_SHARD_SIZES} "
         f"gpu/worker={GPU_PER_WORKER}"
     )
     problem = MassProblem(

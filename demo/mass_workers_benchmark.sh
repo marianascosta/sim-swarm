@@ -89,3 +89,8 @@ for n in $WORKER_RUNS; do
     "$PY" demo/mass_estimation.py
   echo
 done
+
+echo "=============================================================="
+echo "Generating plots from $RESOURCE_JSONL"
+echo "=============================================================="
+"$PY" demo/benchmark_plots.py "$RESOURCE_JSONL" --output-dir "$BENCHMARK_DIR"

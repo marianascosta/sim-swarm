@@ -22,6 +22,8 @@ dist/
 # Runtime outputs
 demo/out/
 saved_plots/
+benchmarks/results/*
+!benchmarks/results/.gitkeep
 
 # Cluster config with real values
 cluster.env

@@ -1,0 +1,33 @@
+% ----------------------------------------------------------------------
+% Página do resumo em Inglês:
+\selectlanguage{english}
+\vspace*{2cm}
+\begin{center}
+  \Large \bf Abstract
+\end{center}
+\vspace*{1cm} \setlength{\baselineskip}{0.6cm}
+
+%The abstract should have at most 300 words.
+
+Robotic manipulation depends on physical object properties---mass, centre of mass, friction, pose---that are rarely known before contact. Estimating them online with a particle filter requires advancing hundreds of parallel physics simulations, one per hypothesis, inside a robot control cycle. The obstacle is therefore not statistical but computational: no existing open-source system combines GPU-batched physics simulation, distributed execution, and particle-filter inference behind a single interface.
+
+This thesis presents \texttt{pysimbay}, a Python library and distributed runtime that fills this gap. It composes MuJoCo Warp, a GPU-accelerated physics engine, with the Ray distributed scheduler on a Kubernetes cluster. Users define the simulation model, particle state, and likelihood logic; the runtime partitions the population into batched shards, places them on available workers across heterogeneous GPUs, and preserves consistency between simulation state, particle parameters, weights, and resampling ancestry. A key design decision is co-located resampling: the device-resident physics state never crosses the host--device or network boundary, and only compact likelihood vectors and particle slices are communicated. An observability stack exposes filter health (effective sample size, degeneracy events) and per-worker resource use at runtime.
+
+The system is validated end to end on three tasks: sim-to-sim estimation of payload mass and centre of mass, hardware-in-the-loop estimation on a Franka FR3 manipulator with a wrist-mounted force--torque sensor, and contact-based localisation of an electronic task board. Batched GPU execution reduced device memory consumption from approximately 27\,GB to 2\,GB for 400 particles, a single GPU sustained over 1000 parallel simulation instances, and the same inference logic ran unchanged from a single laptop to a distributed cluster deployment.
+
+The estimation theory itself is the subject of a sibling thesis; the contribution here is the system that makes it computationally feasible at scale.
+
+\vfill
+
+\begin{flushleft}
+  \textbf{Keywords:}
+  distributed computing; GPU-accelerated simulation; sequential Monte Carlo; robot-in-the-loop estimation; software architecture
+\end{flushleft}
+
+% Necessário apenas para evitar número numa eventual página em branco. O TOC começa sempre em página ímpar de qq modo.
+\LIMPA
+
+\selectlanguage{portuguese}
+
+% Fim da página do resumo em Inglês.
+% ----------------------------------------------------------------------

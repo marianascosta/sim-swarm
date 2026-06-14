@@ -336,7 +336,7 @@ kubectl get service
 ## Port-forward
 
 ```bash
-kubectl port-forward service/pysimbay-raycluster-head-svc 8265:8265
+kubectl port-forward service/pysimbay-raycluster-head-svc 8265:8265 10001:10001
 kubectl port-forward service/prometheus-grafana -n prometheus-system 3000:80
 ```
 

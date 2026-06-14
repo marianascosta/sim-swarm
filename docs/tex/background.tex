@@ -1,0 +1,107 @@
+\chapter{Background}
+\label{chap:background}
+
+Robotic systems operate through a continuous loop between sensing, decision-making, and motion. A robot receives information from sensors, such as cameras, joint encoders, and force/torque sensors. These measurements describe the interaction between the robot and the environment, but they do not provide complete knowledge of the world. Some physical properties, such as an object's mass, position, friction, or contact state, may be unknown or only partially observable.
+
+One way to deal with this uncertainty is to estimate the missing state from sensor measurements. The robot uses the available measurements to compute an estimate of the environment and then applies a control command, such as moving a joint or applying a force. This action changes the physical environment and produces new sensor readings. The estimation process is therefore iterative, because each new action can provide more information about the state of the world.
+
+A common approach is to compare the real sensor readings with the behaviour predicted by virtual physics simulations. Each simulation represents one possible state of the world. The simulator advances that state in small time increments, called physics steps. During each physics step, the simulator updates positions and velocities, applies forces, resolves contacts, and produces predicted sensor values. If a simulated hypothesis produces readings similar to the real robot, that hypothesis becomes more likely to describe the real environment.
+
+This approach is useful because several different states may explain the same interaction. For example, two objects with different masses may produce similar motion under some commands, but different force readings under others. By simulating several possible hypotheses, the system can compare them with the real measurements and progressively reduce uncertainty. Each simulation can be created from the available prior knowledge of the scene and the current robot state, while differing in the unknown property being estimated.
+
+\section{Particle Filters}
+\label{sec:background:particle-filters}
+
+Sequential Monte Carlo methods, commonly known as particle filters, implement this type of estimation. A particle filter represents uncertainty using a finite set of weighted samples, called particles. Each particle is one possible hypothesis about the latent state, and its weight indicates how well that hypothesis explains the observations received so far~\cite{doucet2001sequential,arulampalam2002tutorial}. In robotics, particle filters are useful because they can represent non-Gaussian and multimodal beliefs. These beliefs occur when sensor measurements are ambiguous or when several object configurations can explain the same sensor signal~\cite{hendeby2010particle}.
+
+At each time step, the filter performs three main operations. First, each particle is propagated forward according to a motion model or a physics simulation. This prediction step estimates how the hypothesis would evolve after the robot applies a command. Second, the predicted observation of each particle is compared with the real sensor observation. The result of this comparison is used to update the particle weight. Third, the weights are normalised so that they represent a probability distribution over the particle set.
+
+After several iterations, many particles may have very small weights. These particles contribute little to the estimate and reduce the efficiency of the filter. To avoid this problem, the filter may perform resampling. During resampling, particles with low weights are discarded, while particles with high weights are duplicated. This keeps the particle population concentrated around the hypotheses that best explain the observations.
+
+In simulation-based particle filtering, the prediction step depends heavily on physics engines. Each particle may require its own simulated evolution, because each hypothesis can contain a different object mass, position, contact state, or other physical property. The simulator generates predicted sensor data for each hypothesis, and the filter compares these predictions with the real sensor readings. The quality of the estimate is therefore related to the number of hypotheses evaluated by the algorithm. A larger particle set provides more possible explanations, but it also increases the computational cost.
+
+Although simulation is less expensive than repeatedly executing the same experiment on a physical robot, it is still computationally demanding. Each simulated hypothesis must be advanced through physics steps that compute contacts, forces, constraints, and sensor values. A particle filter multiplies this cost by the number of particles. Since the simulations are mostly independent from one another, they are suitable for parallel execution. However, the scalability of the filter depends on the available computational resources and on how efficiently those resources are used.
+
+The timing of the estimation loop is also important. In a real robotic system, sensor data is produced continuously by sources such as cameras, joint encoders, and force sensors. The estimator must process these measurements at small time intervals. If one estimation step takes too long, the system may miss relevant intermediate observations. When this happens, the filter cannot fully reconstruct the sequence of contacts, forces, and motions that produced the current scene. This can reduce the accuracy of the estimate.
+
+The cost of each simulation step depends on several factors, including the number of degrees of freedom, the number of geometries that may come into contact, and the complexity of the constraint solve. MuJoCo was designed for efficient simulation of articulated systems and contact-rich robotic scenes, which makes it suitable for robotic manipulation workloads~\cite{todorov2012mujoco}.
+
+The prediction and measurement update stages of a particle filter are naturally parallel, because each particle can be evaluated independently. Resampling is more difficult because it depends on the global weight distribution. The algorithm must consider the full particle set, compute which hypotheses should survive, and update the particle population accordingly. In a simulation-based filter, this update is not only a change to an array of particle values. The simulated world associated with each particle must also remain aligned with that particle after resampling.
+
+This alignment is a central requirement for a correct runtime. The filter must keep the particle state, the particle weight, and the simulator state consistent. If a particle is duplicated but its corresponding simulated world is not duplicated or updated in the same way, the next prediction step will use an invalid physical state. For this reason, particle filtering becomes not only an inference problem, but also a runtime problem. A practical system must execute many simulations quickly while preserving consistency between particles, weights, and simulated worlds.
+
+\section{GPU-Batched Physics Simulation}
+\label{sec:background:gpu-batched-simulation}
+
+The computational cost described in the previous section can be reduced by executing several simulations in parallel. A single physics simulation can already be expensive, especially when the scene contains articulated bodies, contacts, and force interactions. In a particle filter this cost is repeated for every particle, because each particle represents a different possible state of the world. If the simulations are executed one after another, the total execution time grows with the number of particles. This makes the estimation loop slower and limits the number of hypotheses that can be tested between two sensor measurements.
+
+GPU-batched physics simulation addresses this problem by executing many independent simulated worlds at the same time. Instead of creating one separate simulator for each particle, the simulator stores a batch of worlds inside one execution structure. Each world has its own dynamic state, such as positions, velocities, contacts, and sensor values, but the worlds can share the same robot model and scene description. The same control command can then be applied to all worlds, and the GPU advances all simulations in parallel.
+
+This execution model fits particle filtering because the prediction step is mostly independent across particles. Each particle can be interpreted as one simulated world. For example, if the filter is estimating the mass of an object, each world may contain the same robot and object geometry, but a different candidate mass. After the robot applies a movement, each world produces its own predicted sensor readings. These predictions can then be compared with the real sensor readings to update the particle weights.
+
+MuJoCo Warp follows this approach by extending MuJoCo simulation to GPU execution through NVIDIA Warp~\cite{frey2025mujocowarp,mujoco_mjx_docs}. The simulator separates static model information from mutable simulation data. The model contains elements that are common to all worlds, such as bodies, joints, geometries, actuators, and sensors. The mutable data contains the quantities that change during execution, such as joint positions, velocities, controls, contact information, and sensor outputs. In a batched simulation, this mutable data includes an additional world dimension, so each simulated hypothesis keeps its own state.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.80\textwidth]{pic/mjwarp_position_layers.pdf}
+  \caption{MuJoCo Warp stores several independent worlds in one batched simulation structure. Each world has its own mutable state, while the model description can be shared.}
+  \label{fig:mjwarp-position-layers}
+\end{figure}
+
+The separation between shared model data and per-world state is important for scalability. The robot structure and the scene geometry do not need to be duplicated completely for every particle. Only the values that are different between hypotheses must be stored separately. This reduces memory usage and allows the GPU to process a larger number of particles than a design based on fully independent simulator instances.
+
+However, GPU execution is not limited only by computation. It is also limited by the movement of data between the CPU and the GPU. If the full state of every simulated world is copied back to the CPU after each physics step, the transfer time can become a bottleneck. In that case, the system may spend too much time moving data instead of advancing simulations. For this reason, a scalable runtime should keep most simulation state on the GPU and only transfer the information needed by the filter, such as predicted sensor values, likelihoods, or final estimates.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{pic/host_device_bottleneck.pdf}
+  \caption{GPU execution becomes less effective when full simulation state is repeatedly copied between the CPU and GPU. The runtime should transfer only the data required for the estimation step.}
+  \label{fig:host-device-bottleneck}
+\end{figure}
+
+GPU-batched simulation therefore improves the execution of particle-filter workloads by matching the parallel structure of the algorithm. It allows many hypotheses to be advanced in the same physics step and reduces the cost of evaluating large particle sets. At the same time, it introduces design constraints. The runtime must organise particle data, simulation state, and sensor outputs so that the GPU remains useful and unnecessary memory transfers are avoided.
+
+\section{Distributed Particle Filters}
+\label{sec:background:distributed-particle-filters}
+
+A single GPU can evaluate many simulated worlds, but it remains limited by memory capacity, kernel throughput, and the complexity of the simulated scene. Larger particle populations or heavier contact models may exceed the useful capacity of one device. When this happens, the natural extension is to divide the particle population across several workers. Each worker owns a subset of particles, called a shard, and advances the corresponding simulation batch in parallel with the others.
+
+Distributed execution changes the main bottleneck. Inside one GPU, the dominant cost is usually simulation throughput and device memory access. Across several machines, network latency, scheduling overhead, worker placement, and synchronisation also become important. A particle filter cannot treat all shards as completely independent because the measurement update and resampling decisions depend on the global particle population. The runtime must therefore coordinate the local work performed by each worker with the global operations required by the filter.
+
+A distributed particle filter follows a repeated execution pattern. The current control input and observation are received by the driver or coordinator. Each worker advances its local simulation batch and computes the information needed for the update, such as predicted observations or likelihood values. The coordinator then gathers the required results, updates the global particle weights, decides whether resampling is needed, and produces the current estimate. If resampling occurs, the runtime must also keep the particle values and simulator states aligned across workers.
+
+This architecture is directly related to the problem addressed in this thesis. Online robotic estimation requires the system to process live sensor data while maintaining consistency between particles, simulation states, and weights. If these elements become inconsistent, the estimated state no longer corresponds to a physically valid hypothesis. The objective is therefore not only to parallelise the simulations, but to provide an execution model that preserves the semantics of particle filtering while improving simulation throughput through GPU batching and distributed runtime management.
+
+\subsection{Ray Execution Model and Cluster Storage}
+\label{sec:background:ray-deep-dive}
+
+Ray is a distributed execution framework that provides primitives for scaling Python programs across a cluster~\cite{moritz2018ray,ray_core_docs}. The driver is the user process that connects to the cluster and submits work. A Ray job is one application execution associated with a driver and with the tasks, actors, and objects created during that execution. A task is a stateless remote function call. The function is invoked asynchronously and scheduled on an available worker. An actor is a stateful remote object. Ray starts a dedicated worker process for the actor, and method calls execute against the actor's internal state.
+
+This distinction is important for simulation workloads. Stateless tasks are useful for independent computations, but GPU simulation benefits from actors because a simulator can be constructed once and kept alive across many update cycles. This avoids recreating the simulator at every step and allows the worker to keep its local particle shard and simulation batch in memory.
+
+A Ray cluster is organised around a head node and one or more worker nodes. The head node runs global control services, including the Global Control Store, dashboard, and scheduling coordination. Worker nodes provide the processes that execute tasks and actors. Each node also runs a local Raylet process that manages local workers, reports available resources, and participates in object transfer. From the application perspective, resources such as CPUs, GPUs, and custom labels are declared on tasks or actors. The scheduler then places work on nodes whose available resources satisfy those declarations. This model is useful for heterogeneous GPU clusters because a simulation worker can request GPU resources, while coordination logic can run with only CPU resources.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.80\textwidth]{pic/ray_cluster_architcture.pdf}
+  \caption{Ray separates the driver, head node, worker nodes, and distributed object store. The head node coordinates cluster state, while worker nodes execute the tasks and actors that own application computation.}
+  \label{fig:ray-cluster-architecture}
+\end{figure}
+
+Ray's storage model is based on immutable remote objects and object references~\cite{ray_objects_docs}. When a task or actor returns a value, Ray stores that value as a remote object and gives the caller an object reference. The reference behaves like a pointer to a value that may live on another node. The value itself is cached in Ray's distributed shared-memory object store, with one object store per node. If a task or actor needs an object that is not local, Ray transfers it to the node where the computation is scheduled.
+
+This storage model reduces the need for explicit message passing, because programs can pass references instead of manually sending data through sockets. However, the object store should not be treated as persistent storage. It is a runtime data plane for intermediate values, not a database and not a place to keep long-lived simulator state. Remote objects are immutable after creation, which simplifies sharing, but large objects passed repeatedly between actors can still create network and memory pressure. When the in-memory object store fills, Ray can spill objects to a directory in the local filesystem and later restore them, but this is a fallback mechanism rather than an efficient execution pattern~\cite{ray_object_spilling_docs}.
+
+For simulation-based inference, the desired pattern is to keep large mutable simulator state inside long-lived actors and exchange only compact arrays or summaries through the object store. This matches the needs of a particle-filter runtime. The worker should keep its simulation batch local, while the coordinator should receive only the values required for the global update, such as likelihoods, weights, estimates, or diagnostics.
+
+On Kubernetes, Ray is commonly managed through KubeRay. KubeRay follows the Kubernetes operator pattern. The user declares a \texttt{RayCluster} custom resource, and the KubeRay operator reconciles the actual pods and services with the desired cluster specification~\cite{kuberay_getting_started,kuberay_config_docs}. A \texttt{RayCluster} contains one head pod and one or more worker groups. The head pod hosts the global Ray control processes and exposes services such as the Ray Client endpoint, dashboard, Global Control Store, and metrics endpoint. Worker groups define sets of identically configured worker pods, including replica counts and resource limits. GPU worker groups can request NVIDIA GPU resources through the Kubernetes device plugin, and Ray advertises those resources to its scheduler.
+
+The orchestration chain therefore has two levels. Kubernetes decides where pods run, which hardware they can access, and how their lifecycle is managed. Ray then schedules Python tasks and actors inside those pods according to the logical resources advertised by the cluster. Storage follows the same separation. Kubernetes volumes or node filesystems provide the physical storage available to pods, while Ray's object store provides the runtime mechanism for passing immutable intermediate values between distributed computations.
+
+For particle-filter simulation, this implies a clear design rule. The cluster may orchestrate many workers, but the application should keep GPU-resident simulator state local to the actor that owns it. Only the minimum data required for global inference should move between workers and the coordinator. This reduces communication overhead and helps preserve consistency between the particle state, the weight distribution, and the simulator state.
+
+\section{Conclusion}
+
+The background above defines the workload addressed by this thesis. The problem is not the derivation of a new particle filter, nor the design of a new physics engine. The problem is the execution layer required when a user-defined particle-filter workload relies on many physics simulations that must remain batched, distributed, synchronised, and observable.
+
+GPU simulation provides the intra-device parallelism needed to advance many hypotheses at the same time. Distributed execution provides a way to scale beyond the capacity of one device. Ray provides the inter-worker execution model, and Kubernetes provides the deployment substrate for running the system on a cluster. The remaining contribution is the software layer that connects these components into a usable runtime for simulation-based inference.

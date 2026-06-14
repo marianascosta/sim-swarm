@@ -26,6 +26,22 @@ def _shard_sizes(num_particles: int, particles_per_actor: int) -> list[int]:
     return sizes
 
 
+def _shard_sizes_by_num_actors(num_particles: int, num_actors: int) -> list[int]:
+    """Distribute num_particles across exactly num_actors actors.
+
+    Each actor gets floor(num_particles / num_actors) particles; the first
+    num_particles % num_actors actors each get one extra.
+    """
+    if num_particles <= 0:
+        raise ValueError("num_particles must be positive")
+    if num_actors <= 0:
+        raise ValueError("num_actors must be positive")
+    n = int(num_particles)
+    k = int(num_actors)
+    base, remainder = divmod(n, k)
+    return [base + (1 if i < remainder else 0) for i in range(k)]
+
+
 class RayFilter:
     """Thin driver-side handle. Creates N RemoteWorker actors + 1 ControllerActor."""
 
@@ -56,8 +72,11 @@ class RayFilter:
             )
             self._owns_ray = True
 
-        particles_per_actor = backend.particles_per_actor or int(particles.shape[0])
-        sizes = _shard_sizes(int(particles.shape[0]), int(particles_per_actor))
+        if backend.num_actors is not None:
+            sizes = _shard_sizes_by_num_actors(int(particles.shape[0]), int(backend.num_actors))
+        else:
+            particles_per_actor = backend.particles_per_actor or int(particles.shape[0])
+            sizes = _shard_sizes(int(particles.shape[0]), int(particles_per_actor))
 
         cpus_per_actor = backend.cpus_per_actor or 1.0
         gpus_per_actor = backend.gpus_per_actor or 0.0

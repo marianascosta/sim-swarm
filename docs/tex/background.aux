@@ -1,0 +1,63 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\citation{doucet2001sequential}
+\citation{arulampalam2002tutorial}
+\citation{hendeby2010particle}
+\@writefile{toc}{\contentsline {chapter}{\numberline {2}Background}{5}{chapter.2}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\newlabel{chap:background}{{2}{5}{Background}{chapter.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {2.1}Particle Filters}{5}{section.2.1}\protected@file@percent }
+\newlabel{sec:background:particle-filters}{{2.1}{5}{Particle Filters}{section.2.1}{}}
+\citation{todorov2012mujoco}
+\citation{frey2025mujocowarp}
+\citation{mujoco_mjx_docs}
+\@writefile{toc}{\contentsline {section}{\numberline {2.2}GPU-Batched Physics Simulation}{7}{section.2.2}\protected@file@percent }
+\newlabel{sec:background:gpu-batched-simulation}{{2.2}{7}{GPU-Batched Physics Simulation}{section.2.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2.1}{\ignorespaces MuJoCo Warp stores several independent worlds in one batched simulation structure. Each world has its own mutable state, while the model description can be shared.}}{8}{figure.2.1}\protected@file@percent }
+\newlabel{fig:mjwarp-position-layers}{{2.1}{8}{MuJoCo Warp stores several independent worlds in one batched simulation structure. Each world has its own mutable state, while the model description can be shared}{figure.2.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2.2}{\ignorespaces GPU execution becomes less effective when full simulation state is repeatedly copied between the CPU and GPU. The runtime should transfer only the data required for the estimation step.}}{8}{figure.2.2}\protected@file@percent }
+\newlabel{fig:host-device-bottleneck}{{2.2}{8}{GPU execution becomes less effective when full simulation state is repeatedly copied between the CPU and GPU. The runtime should transfer only the data required for the estimation step}{figure.2.2}{}}
+\citation{moritz2018ray}
+\citation{ray_core_docs}
+\@writefile{toc}{\contentsline {section}{\numberline {2.3}Distributed Particle Filters}{9}{section.2.3}\protected@file@percent }
+\newlabel{sec:background:distributed-particle-filters}{{2.3}{9}{Distributed Particle Filters}{section.2.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3.1}Ray Execution Model and Cluster Storage}{9}{subsection.2.3.1}\protected@file@percent }
+\newlabel{sec:background:ray-deep-dive}{{2.3.1}{9}{Ray Execution Model and Cluster Storage}{subsection.2.3.1}{}}
+\citation{ray_objects_docs}
+\citation{ray_object_spilling_docs}
+\@writefile{lof}{\contentsline {figure}{\numberline {2.3}{\ignorespaces Ray separates the driver, head node, worker nodes, and distributed object store. The head node coordinates cluster state, while worker nodes execute the tasks and actors that own application computation.}}{10}{figure.2.3}\protected@file@percent }
+\newlabel{fig:ray-cluster-architecture}{{2.3}{10}{Ray separates the driver, head node, worker nodes, and distributed object store. The head node coordinates cluster state, while worker nodes execute the tasks and actors that own application computation}{figure.2.3}{}}
+\citation{kuberay_getting_started}
+\citation{kuberay_config_docs}
+\@writefile{toc}{\contentsline {section}{\numberline {2.4}Conclusion}{11}{section.2.4}\protected@file@percent }
+\@setckpt{./tex/background}{
+\setcounter{page}{13}
+\setcounter{equation}{0}
+\setcounter{enumi}{2}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{0}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{2}
+\setcounter{section}{4}
+\setcounter{subsection}{0}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{3}
+\setcounter{table}{0}
+\setcounter{nlinenum}{0}
+\setcounter{lstnumber}{1}
+\setcounter{parentequation}{0}
+\setcounter{LT@tables}{0}
+\setcounter{LT@chunks}{0}
+\setcounter{section@level}{1}
+\setcounter{Item}{5}
+\setcounter{Hfootnote}{0}
+\setcounter{bookmark@seq@number}{13}
+\setcounter{lastpagecount}{0}
+\setcounter{lstlisting}{0}
+}

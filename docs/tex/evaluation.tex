@@ -1,0 +1,297 @@
+\chapter{Evaluation}
+\label{chap:results}
+
+This chapter reports the empirical validation of \texttt{pysimbay}. The evaluation has two
+goals. The first is to characterise how the system scales, and---more importantly---to identify
+the single factor that governs that scaling on both the intra-device (particles per GPU) and
+inter-device (nodes) axes. The second is to confirm that the system produces correct estimates on
+real estimation tasks. The statistical behaviour of the estimators themselves---likelihood
+design, convergence theory---is covered in the sibling thesis~\cite{alves2025robotic}; the claims
+here concern the system.
+
+The headline finding is that one serial term, the per-step host$\leftrightarrow$device
+\emph{state synchronisation}, sets the ceiling for both scaling axes. Almost everything else in
+this chapter follows from that fact, and it is the only optimisation that matters at the system
+level.
+
+\section{Experimental Setup}
+\label{sec:eval-setup}
+
+All experiments ran on the infrastructure described in Section~\ref{sec:infrastructure}: a
+Kubernetes cluster managed by KubeRay, with GPU worker pods running the CUDA-enabled Ray image.
+Workload orchestration is handled by Ray~\cite{moritz2018ray}; \texttt{pysimbay} partitions the
+particle population into shards and places each shard actor on an available worker according to
+its declared CPU and GPU requirements. Rigid-body dynamics are computed by MuJoCo
+Warp~\cite{frey2025mujocowarp}, which advances all worlds of a shard in a single batched GPU
+dispatch. Runtime telemetry---device memory allocation, GPU utilisation, latency spans, and
+particle-degeneracy metrics---was collected continuously through the observability stack of
+Section~\ref{sec:observability} and visualised in Grafana.
+
+The scalability results below are fit from the benchmark runs in \texttt{benchmarks/results/}.
+Unless stated otherwise, reported figures are median steady-state values from those runs.
+
+\placeholder{state the concrete hardware per run: GPU model(s), VRAM, CPU, RAM, number of worker
+nodes, CUDA/driver versions, and the network between client and cluster}
+
+\section{Tasks}
+\label{sec:eval-tasks}
+
+The system was validated on three state-estimation workloads of increasing realism.
+
+\paragraph{Sim-to-sim mass and centre-of-mass estimation.}
+A prototype in which both the ``real'' robot and the particle hypotheses are simulated. A separate
+MuJoCo instance acts as a stand-in for the physical robot. The filter infers the payload mass and
+spatial centre of mass of a grasped object by comparing the joint-torque readings produced by
+each hypothesis against the torques reported by the stand-in. Because no hardware is involved,
+this task isolates the inference pipeline and was used for the particle-count sweeps below.
+
+\paragraph{Hardware-in-the-loop mass and centre-of-mass estimation.}
+The same estimation task executed on a physical Franka FR3 manipulator~\cite{frankafr3}. The
+Franka's internal joint torque sensors proved too noisy and subject to drift for direct use; a
+wrist-mounted force--torque sensor was used instead. The robot performed a small number of
+predefined grasp re-orientations of several test objects, and the filter estimated payload mass
+and centre-of-mass location from the resulting force--torque measurements.
+
+\paragraph{Contact-based localisation of the Electronic Task Board.}
+Blind localisation of the TUM Electronic Task Board~(ETB) whose position on the table is unknown.
+No external sensing is used; the only observations are binary contact signals derived from the
+Franka's external joint torques via the Jacobian transpose. The robot executes fixed sweep
+trajectories, every simulation mirrors the robot trajectory, and hypotheses that predict a
+collision where the real robot detects free space---or vice versa---receive low likelihoods. The
+task was demonstrated in 1-D, then extended to full 2-D, after which the robot pressed a button on
+the board as a ground-truth check.
+
+\section{System Scalability}
+\label{sec:eval-scalability}
+
+\subsection{The Per-Step Cost Model}
+\label{sec:eval-cost-model}
+
+Fitting median steady-state step time against particle count on a single GPU (1000--3000
+particles) yields a clean linear law:
+%
+\begin{equation}
+  t_{\text{step}}(N) \;=\; \underbrace{124.4~\text{ms}}_{\text{fixed}}
+  \;+\; \underbrace{0.0501~\text{ms}}_{\text{marginal}} \times N,
+  \label{eq:cost-model}
+\end{equation}
+%
+where $N$ is the particle count. The fixed floor of $\approx 124$~ms per step is independent of
+$N$; the marginal cost is $\approx 0.050$~ms per particle.
+
+This is the most consequential result in the suite. The latency-span profile independently
+attributes $123$~ms of each step to state synchronisation---the host$\leftrightarrow$device
+transfer of particle state. The fixed term in Equation~\ref{eq:cost-model} \emph{is} the
+state-sync span. The prediction, likelihood, normalisation, and resampling stages together
+constitute the marginal, particle-proportional work. In other words, the system pays a large
+constant per-step cost for synchronisation and a tiny variable cost for the actual physics and
+inference mathematics. This is an Amdahl problem: the constant term is a serial fraction that
+bounds scaling on both axes.
+
+\subsection{Intra-Device Scaling (Particles on One GPU)}
+\label{sec:eval-intra}
+
+Throughput in world-steps per second follows directly from Equation~\ref{eq:cost-model}:
+%
+\begin{equation}
+  R(N) \;=\; \frac{1000\,N}{124.4 + 0.0501\,N},
+  \qquad
+  R_\infty \;=\; \frac{1000}{0.0501} \;\approx\; 19\,960~\text{world-steps/s}.
+  \label{eq:throughput}
+\end{equation}
+%
+The asymptote $R_\infty$ is the device ceiling. Table~\ref{tab:intra-scaling} evaluates
+Equation~\ref{eq:throughput} at representative particle counts.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Predicted single-GPU throughput as a function of particle count, from
+  Equation~\ref{eq:throughput}. The current benchmark sweep stops at 3000 particles.}
+  \label{tab:intra-scaling}
+  \begin{tabular}{rrr}
+    \toprule
+    \textbf{Particles} & \textbf{World-steps/s} & \textbf{\% of ceiling} \\
+    \midrule
+    1\,000              & 5\,732  & 29\,\% \\
+    3\,000 (current max) & 10\,923 & 55\,\% \\
+    10\,000             & 15\,992 & 80\,\% \\
+    20\,000             & 17\,758 & 89\,\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Two points follow. First, the current sweep tops out at $55\,\%$ of the device ceiling, so any
+``maximum throughput'' figure read directly from today's data understates the hardware. Second,
+the saturation knee---the particle count at which marginal cost equals the fixed floor---is
+$124.4 / 0.0501 \approx 2\,480$ particles. Below the knee, most of each step is synchronisation
+overhead; above it, the GPU compute begins to dominate. Reaching $\sim 90\,\%$ of the ceiling
+would require on the order of $20\,000$ particles, well beyond the current sweep.
+
+The systems implication is that intra-device scaling is sync-bound, not compute-bound. The GPU is
+not the limiting resource; the per-step host$\leftrightarrow$device round trip is. The effective
+lever is therefore not a faster kernel but keeping particle state resident on the device across
+steps, which would collapse the $124$~ms term and shift the asymptote, the knee, and every
+throughput figure together. This is the most valuable single optimisation the architecture admits.
+
+\subsection{Inter-Device Scaling (Nodes)}
+\label{sec:eval-inter}
+
+The distributed benchmark shards a fixed 500 particles across one to three Ray actors.
+Table~\ref{tab:inter-scaling} reports the result.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Strong scaling of a fixed 500-particle population across Ray actors.}
+  \label{tab:inter-scaling}
+  \begin{tabular}{rrrr}
+    \toprule
+    \textbf{Nodes} & \textbf{Steps/s} & \textbf{Speedup} & \textbf{Parallel efficiency} \\
+    \midrule
+    1 & 7.08 & 1.00$\times$ & 100\,\% \\
+    2 & 7.61 & 1.08$\times$ & 54\,\% \\
+    3 & 7.62 & 1.08$\times$ & 36\,\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+This is a strong-scaling failure, and the cost model explains it exactly. At 500 particles the
+parallelisable work is $500 \times 0.050 \approx 25$~ms out of a $\sim 141$~ms step, a parallel
+fraction $p \approx 0.18$. Amdahl's law then caps the achievable speedup at
+%
+\begin{equation}
+  S_{\max} \;=\; \frac{1}{1 - p} \;=\; \frac{1}{0.82} \;\approx\; 1.22\times
+  \label{eq:amdahl}
+\end{equation}
+%
+at infinite nodes. The measured $1.08\times$ at three nodes is already close to this ceiling.
+Sharding divides the $25$~ms of compute but cannot touch the $\sim 116$~ms serial remainder
+(state sync plus Ray scatter, gather, and RPC), which is paid per step in every configuration.
+Adding nodes subdivides an already-small slice.
+
+The resource accounting is worse than flat: across one to three nodes, GPU utilisation rises from
+$8\,\%$ to $57\,\%$ to $87\,\%$, and VRAM grows from $1.13$ to $1.74$~GiB, for no throughput gain.
+The additional hardware holds more fractional CUDA contexts resident rather than performing more
+useful work, so the system consumes linearly more resources to stand still.
+
+The implication is that horizontal scaling is the wrong tool at this problem size. Strong scaling
+cannot succeed while the serial floor dwarfs the per-node shard. Distributed execution earns its
+keep only once each shard is large enough that its compute is comparable to, or exceeds, the
+serial floor.
+
+\subsection{The Regime That Would Scale: A Prediction}
+\label{sec:eval-weak}
+
+The cost model allows the favourable operating point to be prescribed before it is measured. For
+an actor to spend as much time computing as synchronising, its shard must satisfy
+$0.050 \times N_{\text{shard}} \gtrsim 124$, giving $N_{\text{shard}} \approx 2\,500$ particles
+per node---the same knee as Section~\ref{sec:eval-intra}. At that point the per-node parallel
+fraction crosses $0.5$ and additional nodes begin to return real throughput.
+
+This yields a concrete prescription. A weak-scaling experiment---holding $\sim 2\,500$ particles
+per node while growing the node count, for totals of $2.5$k, $5$k, and $7.5$k particles---should
+show throughput rising roughly linearly, because each node then carries enough compute to amortise
+its serial floor. A strong-scaling experiment is only informative at a large fixed population
+($N \gtrsim 10\,000$), not at 500. Until these runs exist, together with true cross-machine
+multi-node execution, the suite can make only the (honest and useful) negative distributed-scaling
+claim of Section~\ref{sec:eval-inter}, not a positive one.
+
+\subsection{Capacity Ceiling}
+\label{sec:eval-capacity}
+
+On a single GPU, device memory is almost insensitive to particle count: VRAM moves from $704$ to
+$794$~MiB across 1000--3000 particles, because per-particle state is negligible beside the
+one-time cost of the baked-in robot model. This is the batched-design win (ADR-1) viewed from the
+opposite direction: representing the population as one MuJoCo Warp batch rather than as independent
+simulator instances reduced memory for 400 particles from approximately $27$~GB to approximately
+$2$~GB, and as a consequence particle count barely affects VRAM thereafter. Single-GPU particle
+capacity is therefore bounded by latency, not by memory: the throughput asymptote of
+Equation~\ref{eq:throughput} is reached long before VRAM is exhausted.
+
+In the distributed case the memory picture inverts. VRAM grows with actor count rather than with
+particle count---roughly one CUDA context plus a model copy per actor, giving the $1.13 \to 1.74$~GiB
+increase for one to three actors. Fractional-GPU packing is thus memory-bound in the actor
+dimension, and that, not particle count, sets the real limit on workers per GPU.
+
+\section{Estimation Quality}
+\label{sec:eval-quality}
+
+Scalability aside, the system must produce correct estimates. It does so on all three tasks.
+
+\paragraph{Sim-to-sim mass estimation.}
+The filter converged to a stable mass estimate after approximately 200 simulation steps, with a
+steady-state relative error below $0.05\,\%$. This validated the inference pipeline before any
+hardware integration was attempted.
+
+\paragraph{Hardware mass and centre-of-mass estimation.}
+On the Franka FR3 with the wrist force--torque sensor, the filter produced accurate estimates of
+payload mass and centre-of-mass location across several test objects with distinct inertial
+properties, converging within a small number of re-orientations. The final-iteration particle
+histograms were concentrated around the ground-truth values for mass and for each spatial
+centre-of-mass coordinate.
+
+\placeholder{report the specific objects tested, ground-truth masses and CoM coordinates, final
+estimation errors, and re-orientations required per object}
+
+\paragraph{1-D and 2-D ETB localisation.}
+In 1-D, two sweeps---one from each side, with a resampling event near step 500---condensed the
+population around the true $y$-position, producing an estimate close to ground truth. The 2-D
+extension required substantially more particles, approaching the limits of a single-CPU run, yet
+remained tractable on a single GPU under the distributed runtime. After four-directional sweeps,
+the particle cloud had contracted enough for the robot to press a small button on the board,
+confirming the estimate.
+
+\placeholder{report final 1-D and 2-D localisation errors, particle counts used, and contact
+events to convergence}
+
+Across all three tasks, the same inference code ran unchanged from a single-process laptop
+configuration to the distributed cluster deployment, exercising the backend interchangeability
+requirement~(FR4) end to end.
+
+\section{Limitations and Threats to Validity}
+\label{sec:eval-limitations}
+
+\paragraph{Sensing modality.}
+The original plan used the Franka FR3's internal joint torque sensors for mass and centre-of-mass
+estimation. These proved too noisy and drift-prone for the likelihood model, and a wrist-mounted
+force--torque sensor was substituted. The change was transparent to \texttt{pysimbay}: only the
+likelihood function changed. A related observation is that the binary contact signal in the ETB
+task carries little information per step compared with the continuous torque signal in the
+mass task, and the contact task converges more slowly as a result. The information content of the
+observation modality, not particle count or throughput, is the primary driver of convergence
+speed.
+
+\paragraph{Abandoned vision component.}
+A vision-based pose-estimation component was planned but not completed, owing to a team-member
+departure. Integrating visual observations remains a natural extension and would reuse the same
+batched simulation infrastructure, replacing the force--torque likelihood with a render-and-compare
+likelihood against camera images.
+
+\paragraph{Gaps in the scalability evidence.}
+The scaling analysis above is internally consistent but rests on a single benchmark suite, and a
+rigorous treatment still requires several additions. A weak-scaling sweep at fixed
+particles-per-node (Section~\ref{sec:eval-weak}) is the missing positive result. Strong scaling
+should be re-run at large fixed $N$ ($\gtrsim 10\,000$) rather than at 500, to give the
+distributed path a fair test. The current ``nodes'' are co-located fractional-GPU actors; true
+multi-node runs across machines (for example with a \texttt{SPREAD} placement strategy) are needed
+to expose real network cost, and the distributed latency span should be decomposed into serialise,
+RPC, and scatter--gather components rather than inferred. The speedup and efficiency figures in
+Table~\ref{tab:inter-scaling} are single-run; near $1.0\times$ the run-to-run noise may be
+comparable to the effect, so repeats with error bars ($n \geq 3$) are required before the strong-
+scaling result is reported as final. Finally, an isoefficiency curve---the particles needed to
+hold a target efficiency as nodes grow---should be measured against the model's prediction, and
+hardware and CUDA provenance captured per run for reproducibility.
+
+\section{Summary}
+\label{sec:eval-summary}
+
+The evaluation supports four conclusions. First, a single serial term, state synchronisation at
+$\approx 124$~ms per step, sets the ceiling on both scaling axes and is the only system-level
+optimisation that matters; keeping particle state device-resident across steps is the change that
+would move every throughput figure. Second, single-GPU execution is sync-bound and currently
+under-driven: at 3000 particles the system reaches $55\,\%$ of the $\sim 20\,000$ world-steps/s
+ceiling, with the saturation knee near 2500 particles. Third, distributed strong scaling fails by
+design at 500 particles---an Amdahl ceiling of $1.22\times$, a measured $1.08\times$, and
+efficiency falling to $36\,\%$---and consumes resources for no gain. Fourth, the untested
+favourable regime is weak scaling at $\gtrsim 2\,500$ particles per node, where the model predicts
+near-linear returns. Alongside these system results, the filter produced correct estimates on all
+three tasks, with the same code path running unchanged from laptop to cluster.

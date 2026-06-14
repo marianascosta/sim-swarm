@@ -1,0 +1,67 @@
+\chapter{Introduction}
+\label{chap:introduction}
+
+\section{Motivation}
+\label{sec:motivation}
+
+Robotic systems must often interact with objects whose physical properties are not known in advance. Parameters such as mass, centre of mass, object pose, and friction directly affect how an object moves when pushed, lifted, or grasped. These properties influence the forces required for manipulation and the expected response of the environment.
+
+In practice, this information is rarely available before contact. A robot can observe only part of the environment through its sensors, and visual data alone is often insufficient to determine physical properties accurately. As a result, the robot must reason under uncertainty and update its estimate of the environment as new observations become available.
+
+One common way to address this uncertainty is to avoid explicit dynamics modelling altogether and learn manipulation policies directly from interaction data. But this usually comes at the cost of high sample complexity, and the resulting policies carry no explicit representation of what remains unknown~\cite{marlier2023simulation}. An alternative is simulation-based Bayesian inference: maintain an online belief over the latent physical parameters and update it throughout the task as new sensory observations become available~\cite{marlier2023simulation,cranmer2020frontier}.
+
+Sequential Monte Carlo, commonly known as particle filtering, provides this mechanism~\cite{doucet2001sequential,arulampalam2002tutorial}. Rather than committing to a single parameter estimate, a particle filter represents the current
+state of knowledge as a population of $N$ weighted hypotheses. Each hypothesis is a candidate assignment of the unknown parameters and carries a weight proportional to how well it explains the observations seen so far. When the forward model is a physics simulator, each hypothesis can be
+instantiated as an independent simulation: the robot applies an action, every simulation performs the same action under its own parameter assignment, and the resulting predicted sensor readings are compared against the real robot's signal.
+Hypotheses whose predictions match the observation are given more weight and those that diverge are decreased and eventually eliminated through resampling. The population converges towards the true parameter values without any training data, relying solely on the physical model encoded in the simulator and the robot's own sensory information.
+
+In this approach, the quality of the estimate improves with the number of particles $N$. The catch is computational: advancing $N$ independent physics instances at the speed of a robot control loop has historically been the binding constraint on how large $N$ can be in practice~\cite{hendeby2010particle}. GPU-accelerated physics engines attack this bottleneck directly, by mapping simulation operations onto thousands of GPU cores and advancing the entire particle population in a single batched dispatch. Engines such as MuJoCo Warp, which generates CUDA kernels for NVIDIA GPUs, make large-scale simulation-based inference tractable on a single device~\cite{frey2025mujocowarp}.
+
+However, GPU acceleration alone is not always enough: the required particle count, or the memory footprint of each simulated scene, may exceed the capacity of a single device~\cite{hendeby2010particle}. Distributing the workload across multiple machines introduces an additional layer of complexity. Simulations must be partitioned across workers, yet the particle filter state must still be computed over the globally aggregated population, which requires orchestration mechanisms and tightly synchronised updates to maintain a consistent global estimate.
+
+Distributed schedulers help here. By decoupling task assignment from execution, frameworks such as Ray~\cite{moritz2018ray}, Kubernetes, or Slurm~\cite{yoo2003slurm} offer a scalable and fault-tolerant abstraction for spreading particle filter computations across heterogeneous compute resources, allowing particle subsets to be processed in parallel while maintaining system-wide coordination.
+
+\section{Problem Statement}
+\label{sec:problem}
+
+Many factors influence the scalability of both the simulation and the associated inference workload. These include the complexity of the scene, the number of interacting objects, and the contact dynamics that arise throughout the simulation. Such factors directly affect computational cost and can significantly increase the variance of the estimation process. Prior work has consistently highlighted the need to scale the number of particles supported by available hardware to maintain estimation fidelity across a wide range of applications, including locomotion, manipulation, and other complex physical interaction tasks~\cite{hendeby2010particle,Elvira2021On}.
+
+Many existing software frameworks provide partial abstractions for either simulation or distributed execution. However, to the best of our knowledge, there is no open-source solution that natively supports distributed, GPU-accelerated particle filtering for the MuJoCo simulator.
+
+Therefore, this thesis addresses the absence of an orchestration layer that bridges GPU-based batched simulation with distributed cluster execution for particle filter inference in robotics, and introduces a corresponding software system. Concretely, such a system must simultaneously satisfy three key requirements, which are not jointly addressed by existing tools:
+
+\begin{enumerate}
+  \item \textbf{GPU-resident batching.} Particle propagation must be executed as a single batched GPU operation to eliminate per-particle stepping overhead and fully exploit memory coalescing. Host–device transfers should be minimised, as they can otherwise negate the performance benefits of GPU acceleration.
+
+  \item \textbf{Distributed scalability.} When the particle population exceeds the capacity of a single device, it must be partitioned across multiple workers, potentially on heterogeneous hardware. Resampling and aggregation should be performed in-cluster to avoid costly network round-trips of particle state.
+
+  \item \textbf{Researcher-facing simplicity.} Users should be able to define particle state, dynamics models, and likelihood functions without managing distributed execution details such as task scheduling, worker lifecycle, or hardware placement.
+\end{enumerate}
+
+\section{Contributions}
+\label{sec:contributions}
+This work has two main objectives. It analyses how MuJoCo simulations can be scaled effectively for particle filtering workloads, with particular attention to GPU batching and distributed execution across GPU clusters. And it presents \texttt{pysimbay}, a software library designed to make this execution model accessible to robotics engineers. The library provides a higher-level interface for state estimation workloads, allowing users to define their estimation problem while the runtime manages batched simulation, distributed computation, and execution across available GPU resources.
+
+\begin{enumerate}
+  \item \textbf{Quantified memory and throughput improvements.} We demonstrate that advancing all particles in a single batched GPU call reduces RAM memory by 10x and yields substantially higher simulation throughput compared to independent sequential stepping. We also demonstrate the bottleneck the bayesian particle filter instroduces for GPU batching and quantify it. Laslty we ananalyse the impact of inter node and intra node paralisation strategies and when each one is prefered.
+
+  \item \textbf{The \texttt{pysimbay} library.} A python package that abstracts distributed, GPU-batched particle-filter simulation. Given a cluster, a simulation model, and a particle count, the library handles batching, worker placement, resampling simulation state re-writes, and global estimation aggregation. The library relies on the MuJoCo Warp \cite{frey2025mujocowarp}, which provides efficient batched simulation on GPU hardware, and Ray.io \cite{moritz2018ray}, which provides distributed scheduling and actor-based remote execution.
+
+\end{enumerate}
+
+\section{Document Structure}
+\label{sec:structure}
+
+The remainder of this document is organised as follows.
+
+Chapter~\ref{chap:background} introduces the technical background: GPU-batched physics simulation with MuJoCo Warp, the particle filter inference cycle and its resampling bottleneck, and the Ray distributed execution model on which the system is built.
+
+Chapter~\ref{chap:related} surveys related work, covering GPU-accelerated physics simulation, parallel and distributed particle filtering, and distributed execution runtimes, positioning \texttt{pysimbay} relative to existing solutions.
+
+Chapter~\ref{chap:architecture} presents the system architecture. It motivates each design decision from measurable requirements, describes the implementation of the distributed orchestration layer, the GPU-batched simulation backend, and the observability stack, and explains how the design choices address the bottlenecks identified above.
+
+Chapter~\ref{chap:results} reports experimental results from sim-to-sim validation and real-robot experiments, assessing convergence, throughput, and memory efficiency across tasks.
+
+Chapter~\ref{chap:discussion} interprets the results, relates them to the literature, and states the trade-offs and limitations of the current design.
+
+Chapter~\ref{chap:conclusion} draws conclusions and outlines directions for future work.

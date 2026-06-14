@@ -1,0 +1,46 @@
+
+% ----------------------------------------------------------------------
+% Página do resumo em Português:
+\selectlanguage{portuguese}
+\vspace*{2cm}
+\begin{center} \Large \bf Resumo
+\end{center}
+\vspace*{1cm} \setlength{\baselineskip}{0.6cm}
+
+A execução de tarefas com sucesso em robtócica requrem grandes quantidades de informação para interpretar o obejto com que estão a ter contacto. Para saber a quantidade de força a usar para agarrar um objetivo é preciso saber alguams das suas propriedades como a mass, a fricção da superfície, o centro de mass, entre outros. Uma das maneiras para obter esta informação de forma precisa é interagir com o objecto e inferir o seu estado dado todas as medições nos sensores que já foram observadas anteriormente. Este método utiliza inferência bayesiana baseada em simulações virtuais que maentêm diferentes possibilidades do estado do objecto e objetêm leituras que podem sem equiparadas às reais. Deste modo, várias leituras provenientes de simuação são comparadas com a realidade de modo a prever quals será a mais provavél.
+
+Filtros de partículas é baseado na utilizaçaõ de simulção como modelo para inferir sobre o mundo real, e é também conhecido como \emph{Sequential Monte Carlo}. Neste processo, a cada passo que o robot real efetua, as simualões correspondem a novas amostras da dsitribuição probablistica mais recent e, deste modo, convergem para uma única hipotse que será a mais provável. Assim a qualidade da estimativa melhora com o número de partículas $N$.
+
+Uma vez que cada simuação é indepenednte (a sua criação só depende de parametros do objecto) o número de particulas é linearmente escalável com os recursos computacionais disponíveis, no entanto o problema surge quando a comunicação entre o robot real e o sistema de inferência demora muito porque o número de instancias é muito gramde. Deste mode avançar $N$ simuções à velocidade de um ciclo de controlo robótico tem sido, historicamente, a restrição determinante sobre a dimensão prática de $N$.
+
+Para dar resposta às crescentes exigências de escalabilidade, surgiu uma nova geração de simuladores que tira partido das GPUs para executar os cálculos necessários à progressão das simulações de forma mais eficiente. Esta abordagem assenta na utilização de kernels CUDA da NVIDIA, que permitem processar simultaneamente um grande número de simulações.No entanto, a aceleração proporcionada pelas GPUs nem sempre é suficiente. À medida que o número de simulações aumenta, a memória necessária para as armazenar pode exceder a capacidade disponível num único dispositivo. Uma forma de ultrapassar esta limitação consiste em distribuir as simulações por várias GPUs, reduzindo assim a carga computacional e os requisitos de memória de cada dispositivo.
+
+A distribuição de trabalho por vários computadores distintos é uma tarefa complexa que exige conhecimento avançado da infraestrutura dos sistemas informáticos e da sua comunicação. A distribuição por várias máquinas introduz uma camada adicional de complexidade, uma vez que as simulações têm de ser particionadas entre os computadores diponíveis, enquanto o estado do filtro tem de continuar a ser calculado sobre a população globalmente agregada, com atualizações estritamente sincronizadas.
+
+Atualmente não existe nenhuma solução de código aberto que suporte nativamente filtragem de partículas distribuída e acelerada por GPU para o simulador MuJoCo. Neste documento apresentamos o \texttt{pysimbay}, uma biblioteca em Python que encapsula a orquestração distribuída de simulação física por GPUs distribuídos em vários computadores para escalabilidade do filtro de partículas.
+
+A biblioteca funciona como uma camada adicional entre dois componentes fundamentais: o MuJoCo Warp, que disponibiliza simulaççoes eficientes em hardware NVIDIA, e o Ray, que fornece escalabilidade distribuída e execução remota de funcções em python. Através da interface de \texttt{pysimbay} despobilizamos a gestão do estado da inferência e das simuções em distribuição e pela comunicação entre diferentes computadores. Deste modo, é disponibilizado ao urilizador uma interface simplificada: o utilizador define o modelo de simulação e o o algoritmo de inferência, sendo que o sistema automaticamente escala para manter o tempo de inferência de acordo com o robot de controlo.
+
+A arquitetura é estruturada em quatro camadas: inferência, simulação, distribuição e infraestrutura. O seu desenho é guiado por três requisitos fundamentais.
+
+O primeiro diz respeito à hierarquia de memória. O MuJoCo Warp atinge o desempenho ótimo quando os dados de simulação permanecem residentes na GPU, sendo as transferências entre CPU e GPU significativamente mais dispendiosas do que a execução direta na GPU.O segundo requisito é o funcionamento em tempo real. A inferência encontra-se acoplada ao ciclo de controlo do robô em regime contínuo, pelo que cada passo computacional deve respeitar restrições estritas de latência. O terceiro requisito é a abstração de complexidade operacional. O sistema é orientado a utilizadores da área da robótica, e não a especialistas em sistemas distribuídos, sendo necessário encapsular a gestão de GPUs, workers e do cluster numa camada de orquestração transparente ao utilizador.
+
+A biblioteca é desenhada para suportar execução eficiente de filtros de partículas em GPU, mantendo ao mesmo tempo uma abstração simples para o utilizador. O seu funcionamento baseia-se num conjunto de decisões de arquitetura que estruturam a forma como a simulação e a inferência são executadas.Em vez de instanciar N simuladores independentes, a população de partículas é representada como um único batch de mundos no MuJoCo Warp. A geometria e a topologia do modelo são carregadas apenas uma vez, sendo depois o estado dinâmico replicado por mundo. Este modelo reduz overhead de inicialização e maximiza a reutilização de memória na GPU.O processo de reamostragem é executado de forma colocalizada com os workers de simulação. Um coordenador central calcula os índices de reamostragem e distribui a cada worker apenas o subconjunto correspondente da nova população. Em paralelo, kernels GPU atualizam exclusivamente as componentes do estado que sofrem alteração, evitando cópias completas de memória e minimizando tráfego entre CPU e GPU.As operações globais do filtro como o cálculo do peso efetivo da amostra e a reamostragem sistemática são executadas centralmente. Esta separação garante consistência numérica e assegura equivalência com um filtro de processo único sob as mesmas entradas.
+
+A infraestrutura baseia-se num cluster Kuberay, um kubernetes gerido pelo operador KubeRay, sendo o código submetido para o cluster no momento da execução, sem necessidade de reconstrução de imagens de contentor, esta que já contém todas as depedências necessárias. Uma camada de observabilidade disponibiliza o estado do filtro (dimensão efetiva da amostra, frequência de reamostragem, etc.) e a utilização de recursos por GPU.
+
+O sistema foi validado numa tarefa de localização baseada em perceção por contacto. O objetivo consiste em estimar a posição de um objeto a partir de leituras dos sensores de contacto do braço robótico Franka Emika. Trata-se de uma tarefa de localização cega, em uma e duas dimensões, em que a posição do alvo é desconhecida à partida. O robô realiza movimentos pelo espaço à procura de contactos, enquanto o filtro é atualizado com observações.
+
+Os resultados obtidos suportam a hipótese central. A execução em lote na GPU reduziu o consumo de memória no dispositivo de aproximadamente 27 GB para cerca de 2 GB com 400 partículas, permitindo que uma única GPU suportasse mais de 1000 instâncias de simulação em paralelo.A co-localização da reamostragem eliminou o custo dominante de transferência entre CPU e GPU identificado na literatura, mantendo o estado físico de maior dimensão residente na GPU. Apenas vetores compactos, como verosimilhanças e subconjuntos de partículas, atravessam as fronteiras de processo. A mesma lógica de inferência foi executada sem modificações desde um ambiente local num portátil até à implantação distribuída em cluster. O filtro convergiu para estimativas corretas da posição da placa após um pequeno número de contactos e foi também capaz de recuperar parâmetros dinâmicos, como massa e centro de massa, durante a operação em tempo real do robô real.
+
+\vfill
+
+\begin{flushleft}
+  \textbf{Palavras-chave:}
+  computação distribuída; simulação acelerada por GPU; Monte Carlo sequencial; estimação com robô no laço; arquitetura de software
+\end{flushleft}
+
+\LIMPA % incluir, ou não, consoante a dimensão do resumo e o desejo de começar o resumo em Inglês (que vem a seguir) numa página ímpar.
+
+% Fim da página do resumo em Português
+% ----------------------------------------------------------------------

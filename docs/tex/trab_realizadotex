@@ -1,0 +1,392 @@
+\chapter{Implementation}
+\label{chap:analysis}
+
+This chapter analyzes the computational problem addressed by \texttt{pysimbay}. The system is designed to increase simulation throughput in particle filtering algorithms. It is a problem-agnostic runtime that provisions resources according to the definition of the problem. Users define the simulation scene, the inference algorithm, and the number of particles to execute, and the system scales accordingly, returning the most likely observation under these definitions.
+
+\section{Problem Definition}
+\label{sec:problem-definition}
+
+This system was designed with one objective: dynamic scaling of simulation throughput. In our use case, each simulation step is the smallest program unit (a Python method) that is parallelized at the GPU level. At any given GPU step, it may be necessary to interrupt batching efficiency, transfer execution back to the host, update the simulation state, and then execute a single parallelized step—this is implemented using MujocoWrappers with JIT compilation.
+
+This makes the particle filter use case particularly difficult and distinct from prior work. Unlike reinforcement learning and other learning tasks that also require large-scale simulation throughput, these approaches do not require frequent device–host communication and therefore do not require a custom orchestration layer.
+
+Each simulation world represents a possible value of an unknown parameter or state these are stored as an array in a python class that is jit compiled and remotly exectued.
+
+The runtime must support different estimation tasks without being rewritten for each one. For example, one task may estimate object mass, while another may estimate a two-dimensional object position. These tasks differ in their parameter space, likelihood model, state synchronization logic, and final decoding function. However, their execution pattern is similar: initialize particles, run simulation steps, score predictions against observations, update weights, resample when needed, and return an estimate.
+
+The main architectural problem is therefore separation of concerns. The user should define the estimation semantics, while the runtime should manage execution. In \texttt{pysimbay}, the user supplies a \texttt{Problem} implementation and a \texttt{Likelihood} implementation. The \texttt{Problem} defines bounds, propagation, simulator synchronization, control extraction, observation extraction, initial conditions, particle initialization, and estimate decoding. The \texttt{Likelihood} defines particle scoring, Bayesian weight update, resampling conditions, and resampling behavior.
+
+The runtime is responsible for particle initialization, local or distributed filter construction, simulation backend selection, worker creation, observability setup, and result construction. This structure allows new estimation tasks to be added by implementing new problem and likelihood classes, without changing the filter, worker, or simulation orchestration code.
+
+\section{Computational Structure of the Workload}
+\label{sec:computational-structure}
+
+The workload follows a repeated inference loop. At each timestep, the system receives a control input, obtains an observation, advances the particle population, evaluates the likelihood of each particle, updates the global weight distribution, optionally resamples the particles, records diagnostics, and stores history.
+
+The prediction phase is mostly parallel. Each particle can be propagated according to the same control input, and each particle can be linked to a corresponding simulated world. A worker owns a shard of particles and a simulation instance sized for that shard. During prediction, the worker synchronizes the simulator state if needed, applies the control input, propagates particle states through the problem logic, and advances the simulation.
+
+The scoring phase is also mostly parallel. Each worker obtains predicted observations from its simulation backend and passes them to the likelihood function. The likelihood returns one score per particle. These scores are then combined across workers so that the filter can update the full weight vector.
+
+The weight update and resampling phases require global coordination. Weight normalization depends on the complete likelihood vector. The resampling decision depends on the effective sample size of the full particle population. If resampling occurs, the particle array and simulator state must remain aligned. This means that resampling cannot be treated as a purely local worker operation unless the runtime also preserves the mapping between resampled particles and simulation state.
+
+The workload therefore combines data-parallel execution with centralized coordination. Prediction and scoring benefit from particle sharding. Weight update, resampling, history construction, and metrics computation require a global view. The runtime must support both parts without exposing this complexity to the user.
+
+\section{Hardware Constraints}
+\label{sec:cpu-gpu-constraints}
+
+The runtime supports three simulation modes: no physics simulation, CPU MuJoCo simulation, and Warp GPU simulation. These modes are exposed through the \texttt{Backend.physics} field. The \texttt{NullSimulation} backend is used when physics execution is not required. The \texttt{MujocoSimulation} backend executes CPU-based simulation. The \texttt{WarpSimulation} backend targets batched GPU execution.
+
+The expensive inner loop is the path from \texttt{Worker.predict} to \texttt{simulation.step}. In the Warp backend, this corresponds to batched GPU simulation over multiple worlds. In the MuJoCo backend, this corresponds to sequential CPU MuJoCo calls. The runtime must therefore treat simulation stepping as the main performance-sensitive operation.
+
+The CPU remains useful for orchestration. The driver process reads robot observations, asks the problem to extract control and observation dictionaries, calls the selected filter, and receives estimates and metrics. The CPU also handles logging, Prometheus metrics, tracing setup, result history, and Ray communication in distributed mode.
+
+The GPU is useful when many simulated worlds can be advanced as a batch. The simulation interface represents this through \texttt{num_worlds}. A worker can own a simulation instance with one world per particle in its shard. This allows the runtime to express particle evaluation as batched simulation rather than as manually managed per-particle simulation code.
+
+The architecture must avoid unnecessary movement of large simulation state. The public data objects passed through the driver are compact: control dictionaries, observation dictionaries, optional state dictionaries, particle arrays, weight arrays, estimates, histories, and metrics. The simulation backend hides the concrete physics state representation behind a common interface. This keeps the user-facing API stable while allowing different execution backends to manage their own internal state.
+
+\section{Distribution Constraints}
+\label{sec:distribution-constraints}
+
+The runtime supports local and distributed execution through the same driver loop. In local mode, \texttt{api.run} builds a \texttt{LocalFilter}. The local filter owns one or more workers, and all worker operations are local function calls. This path avoids serialization and network communication.
+
+In distributed mode, \texttt{api.run} builds a \texttt{RayFilter}. The \texttt{RayFilter} is a thin driver-side handle. It creates a single \texttt{_RemoteController} Ray actor. The remote controller owns a \texttt{LocalFilter}, and that local filter owns in-process workers on the remote node. The current distributed design therefore does not distribute individual filter phases across many Ray actors. Instead, it moves the whole filter behind one actor boundary.
+
+This design has a direct effect on communication cost. The driver sends compact control, observation, and state dictionaries to the remote controller. The controller executes the local filter step inside the remote process. If a snapshot is required, the driver performs a second remote call to retrieve particles, weights, estimates, and metrics. Worker-to-worker communication is zero because the workers remain in-process inside the controller.
+
+The main advantage of this design is that it avoids one remote call per worker per phase. A previous actor-per-phase design would require many synchronization barriers as the number of workers and filter phases increased. The current design keeps the distributed boundary coarse-grained. The trade-off is that the remote controller becomes the central execution boundary. This is simpler and reduces network overhead, but it is not a fully decentralized distributed particle filter.
+
+The runtime must therefore be evaluated as a coarse-grained distributed runtime. Its distributed path is designed to move filter execution away from the driver process while preserving a stable driver loop. It is not designed, in the current architecture, as a multi-actor distributed resampling system.
+
+\section{State Consistency Requirements}
+\label{sec:state-consistency}
+
+State consistency is a correctness requirement. Each particle must remain aligned with its weight, its worker shard, and its corresponding simulation state. If this alignment is broken, the filter may still execute, but the computed likelihoods no longer correspond to the intended hypotheses.
+
+The consistency requirement appears first during initialization. Particles are created from the problem bounds or from a custom prior supplied by the problem. The runtime then assigns particles to workers and initializes the corresponding simulation worlds. If the problem provides an initial robot state, that state must also be reflected in the simulation.
+
+The requirement appears again during each step. The worker receives the current state, synchronizes the simulation, propagates particles, applies control to the simulation backend, advances physics, and obtains predicted observations. The likelihood must score the predicted observation belonging to the same particle that produced it.
+
+Resampling is the most sensitive operation. The likelihood can decide to resample when the effective sample size falls below a threshold. Resampling changes particle ancestry. After this change, particle arrays, weights, and simulation state must be reordered consistently. The simulation abstraction therefore includes \texttt{reorder_state(ancestry)}, which exists specifically to support post-resampling particle shuffling.
+
+The runtime must make this consistency explicit. The simulation layer should not know what parameter is being estimated, but it must provide the operations needed to keep backend state aligned with particle order. The problem layer supplies the task-specific synchronization logic, while the filter coordinates the global particle and weight operations.
+
+\section{Runtime Requirements}
+\label{sec:runtime-requirements}
+
+The analysis leads to a set of runtime requirements.
+
+First, the runtime must support user-provided estimation problems. A new estimable parameter should require a new \texttt{Problem} and possibly a new \texttt{Likelihood}, not new filter or worker code.
+
+Second, the runtime must provide a stable composition root. The public entry point should construct observability, particles, filters, workers, and simulation backends in one place. In \texttt{pysimbay}, this role is assigned to \texttt{api.run}.
+
+Third, the runtime must support interchangeable execution modes. The same user problem should be executable with local or distributed filtering, selected through backend configuration.
+
+Fourth, the runtime must support interchangeable physics backends. The same filter structure should work with no simulation, CPU MuJoCo simulation, or Warp GPU simulation.
+
+Fifth, the runtime must preserve robot-in-the-loop operation. Observations should not be precomputed. The robot remains in the loop, and observations arrive from the physical or simulated sensor at each timestep.
+
+Sixth, the runtime must preserve state consistency across particles, weights, simulation state, and resampling ancestry. This is required for correctness.
+
+Seventh, the runtime must minimize distributed communication. Distributed execution should avoid per-worker remote barriers during the normal filter step. The current design satisfies this by wrapping the full filter inside one remote controller actor.
+
+Eighth, the runtime must expose observability. Step timing, prediction timing, likelihood timing, resampling timing, effective sample size, throughput, estimate statistics, weight entropy, and extinction resets are needed to understand both performance and inference health.
+
+Ninth, the runtime must support reproducible experiments. The experiment runner must make particle counts, worker counts, GPU fractions, and node estimates explicit before each run.
+
+Tenth, the runtime must keep lower layers independent from the composition root. Lower layers should not import \texttt{api.run}. This keeps the dependency structure clear and prevents circular coupling between configuration and execution.
+
+\chapter{Design}
+\label{chap:design}
+
+This chapter presents the design of \texttt{pysimbay}. The design follows the requirements derived in Chapter~\ref{chap:analysis}. It separates user-defined inference logic from runtime execution, supports local and distributed modes, keeps simulation backends problem-agnostic, and exposes observability for runtime and algorithm health.
+
+\section{Architectural Overview}
+\label{sec:architectural-overview}
+
+\texttt{pysimbay} is organized around a single public entry point:
+
+\begin{verbatim}
+run(problem, steps, backend, scene, robot?) -> Result
+\end{verbatim}
+
+This function is the composition root of the system. It initializes observability, creates the particle population, selects the execution mode, builds the corresponding filter, runs the inference loop, and returns a result.
+
+The driver process contains the robot loop and the problem extraction logic. At each timestep, the robot produces an observation. The problem extracts the control input, observation, and optional state from the current step and robot. These values are passed to the filter. The filter executes prediction, scoring, weight update, optional resampling, metrics recording, and history construction.
+
+The design has two execution paths. In local mode, the driver uses a \texttt{LocalFilter}. The local filter owns workers directly, and every worker call is a local function call. In distributed mode, the driver uses a \texttt{RayFilter}. The \texttt{RayFilter} communicates with one \texttt{_RemoteController} Ray actor. The remote controller owns a \texttt{LocalFilter}, and the local filter owns workers inside the remote process.
+
+This design keeps the driver loop identical across execution modes. The difference is where the filter runs. In local mode, it runs in the driver process. In distributed mode, it runs inside the remote controller. The user does not need to rewrite the problem definition to change execution mode.
+
+\section{Programming Model}
+\label{sec:programming-model}
+
+The programming model is based on four public data transfer objects and four main extension abstractions.
+
+The user provides a \texttt{Scene}, a \texttt{Backend}, a list of \texttt{Step} values, and optionally a \texttt{Robot}. These objects define what is simulated, how execution is configured, what input is supplied per timestep, and where observations come from.
+
+The \texttt{Scene} object describes the simulation context. It can include a MuJoCo XML model path, object properties such as mass or size, timestep configuration, and named entities such as object body, force sensor, torque sensor, and end-effector site.
+
+The \texttt{Backend} object describes execution. It includes the number of particles, execution mode, physics backend, shard size, GPU and CPU allocation per actor, Ray address, Ray runtime environment, device selection, and MuJoCo or Warp tuning parameters. This object allows execution policy to be changed without changing the problem implementation.
+
+The \texttt{Step} object represents one timestep of input. It contains a control dictionary, an optional observation dictionary, and an optional state dictionary. This allows the runtime to operate with live robot observations or prerecorded observations.
+
+The \texttt{Result} object represents output. It contains the decoded estimate, final particle cloud, final weights, per-step history, and the last metrics snapshot. This gives the user both the final estimate and enough internal information for debugging and evaluation.
+
+The main user extension point is \texttt{Problem}. A problem defines the particle bounds, likelihood object, propagation rule, simulation synchronization logic, control extraction, observation extraction, initial state, estimate decoding, and optional custom particle initialization. This interface concentrates task-specific behavior in one place.
+
+The \texttt{Likelihood} abstraction defines how particles are scored and how weights are managed. It provides scoring, Bayesian weight update, resampling decision, and resampling behavior. The documented implementations include \texttt{GaussianLikelihood} and \texttt{ProximityLikelihood}.
+
+The \texttt{Simulation} abstraction defines the backend contract for physics execution. It provides reset, control application, stepping, observation extraction, robot view access, state access, state reordering, and resource cleanup. The simulation layer is problem-agnostic.
+
+The \texttt{Robot} abstraction defines the driver-side interface to a physical or simulated robot. It exposes control dispatch, full sensor snapshot reading, state access, joint position and velocity access, end-effector position access, force readings, and torque readings.
+
+\section{Runtime Components}
+\label{sec:runtime-components}
+
+The runtime contains four main execution components: the API entry point, workers, the local filter, and the Ray filter.
+
+The API entry point is \texttt{pysimbay.api.run}. It is the only composition root. It calls observability setup, initializes particles, builds the appropriate filter from the backend configuration, and runs the inference loop. This design prevents lower-level modules from depending on top-level orchestration logic.
+
+A worker is the smallest execution unit inside the filter. It owns a shard of particles, a shard of weights, a problem reference, a likelihood reference, and a simulation instance. The simulation instance contains as many worlds as the worker shard requires. A worker exposes three core operations. The \texttt{sync} operation updates simulation state and applies problem-specific synchronization. The \texttt{predict} operation propagates particles, applies control, and advances simulation. The \texttt{score} operation obtains predicted observations and calls the likelihood function.
+
+The \texttt{LocalFilter} owns one or more workers. It executes the complete filter step in process. For each step, it synchronizes workers, predicts through each worker, concatenates likelihoods, updates global weights, checks whether resampling is needed, performs resampling if required, and scatters the resulting particles and weights back to workers.
+
+The \texttt{RayFilter} is a distributed execution wrapper. It does not implement a different filtering algorithm. It creates one \texttt{_RemoteController} Ray actor and forwards filter calls to it. The remote controller initializes observability, builds simulations for each shard, wraps a \texttt{LocalFilter}, and exposes remote methods for initialization, stepping, snapshot retrieval, and cleanup.
+
+The design reuses \texttt{LocalFilter} in both execution modes. This reduces duplicated behavior and helps keep local and distributed execution semantically aligned. The distributed path changes the process boundary but not the filter sequence.
+
+\section{Dataflow per Runtime Step}
+\label{sec:dataflow-runtime-step}
+
+A runtime step begins in the driver process. The robot reads the current observation. The problem extracts the control input from the current step and extracts the observation from either the robot or the step data. The optional state field can override or synchronize simulator state.
+
+In local mode, the driver calls \texttt{LocalFilter.step}. The filter synchronizes every worker, predicts through every worker, scores observations through every worker, concatenates likelihood values, updates the full weight vector, evaluates the resampling condition, resamples if required, and records metrics. No serialization occurs because all calls are in the same process.
+
+In distributed mode, the driver calls \texttt{RayFilter.step}. This sends control, observation, and state dictionaries to the \texttt{_RemoteController}. The controller calls \texttt{LocalFilter.step} inside the remote process. Worker coordination remains local to the controller. After the step, the driver may call a snapshot method to retrieve particles, weights, estimates, and metrics for history.
+
+The distributed dataflow has a coarse communication boundary. The driver communicates with one actor. Workers do not communicate with each other over the network. This differs from an architecture where every worker is a Ray actor and every phase introduces distributed barriers. The current design reduces network synchronization by placing the full filter inside the remote controller.
+
+\section{Partitioning and Sharding Model}
+\label{sec:partitioning-sharding}
+
+The particle population is divided into worker shards. Each worker owns a local particle array with shape \texttt{(shard_size, D)}, where \texttt{D} is the particle dimension. Each worker also owns a local weight array and a simulation instance with \texttt{shard_size} worlds.
+
+Shard size is controlled by backend configuration. The \texttt{Backend} object includes a total particle count and an optional \texttt{particles_per_actor} value. This value defines the shard size and can be used to derive the number of workers. The backend also includes GPU and CPU allocation fields, which support resource-aware execution and experiment configuration.
+
+Sharding is internal to the runtime. The user defines the problem over a particle population, not over individual workers. The runtime assigns particles to workers and collects results across workers. This preserves a simple user-facing model while allowing the runtime to organize computation according to available resources.
+
+In the current distributed architecture, worker shards are not independent Ray actors. They are in-process worker objects inside the remote controller. This is a key design constraint. Sharding structures the particle population and simulation batching, but the distributed process boundary remains at the controller actor.
+
+\section{Simulation Backend Design}
+\label{sec:simulation-backend-design}
+
+The simulation backend is selected through \texttt{Backend.physics}. The backend can be \texttt{none}, \texttt{cpu}, or \texttt{warp}. The runtime uses a factory function, \texttt{build_simulation(scene, backend, num_worlds)}, to create the correct simulation implementation.
+
+The \texttt{NullSimulation} backend represents the \texttt{none} mode. It is useful for cases where the filter structure is exercised without a physics backend.
+
+The \texttt{MujocoSimulation} backend represents the CPU simulation mode. It uses MuJoCo through CPU execution. This backend is useful as a compatibility path and as a local baseline, but the documented architecture identifies CPU MuJoCo stepping as sequential.
+
+The \texttt{WarpSimulation} backend represents the GPU simulation mode. It is designed for batched simulation. The worker owns a simulation instance with multiple worlds, and the prediction path advances these worlds through the backend.
+
+The simulation interface hides backend-specific implementation details. A worker calls \texttt{reset}, \texttt{apply_control}, \texttt{step}, \texttt{get_observation}, \texttt{get_state}, \texttt{set_state}, and \texttt{reorder_state}. The worker does not depend on concrete MuJoCo or Warp internals. This makes the filter layer independent of physics backend implementation.
+
+\section{Resampling and State Reordering Design}
+\label{sec:resampling-state-reordering}
+
+The likelihood abstraction owns the resampling policy. It decides whether resampling should occur and implements the resampling operation. The documented resampling behavior uses systematic resampling with Cholesky kernel density jitter.
+
+Resampling is performed over the full concatenated particle array, not independently inside each worker. This is necessary because resampling depends on the global weight distribution. The filter updates weights, evaluates the effective sample size, and then invokes resampling when the likelihood indicates that it is needed.
+
+After resampling, the runtime must scatter the updated particle population and weights back to workers. The simulation state must also be updated to match the new particle order. The simulation interface provides \texttt{reorder_state(ancestry)} for this purpose. This method allows the backend to reorder internal simulator state after resampling.
+
+The design treats resampling as a global consistency operation. Its purpose is not only to choose better particles, but also to maintain the invariant that particles, weights, and simulated worlds refer to the same hypotheses.
+
+\section{Communication Design}
+\label{sec:communication-design}
+
+The communication design follows the current Ray architecture. Distributed execution uses one remote controller actor. The driver sends compact step data to this actor and retrieves snapshots when needed.
+
+The step payload contains control, observation, and optional state dictionaries. These values are small compared with full particle history or simulator state. The snapshot payload contains particles with shape \texttt{(N, D)}, weights with shape \texttt{(N,)}, the decoded estimate, and metrics. This snapshot is needed for result history and output, but it is separated from internal worker coordination.
+
+The current distributed design has no worker-to-worker network communication. Workers are local objects inside the remote controller process. This reduces serialization and avoids distributed synchronization between workers. The accepted limitation is that the controller remains a central point for filter execution and snapshot generation.
+
+The architecture also separates observability traffic from the main algorithmic dataflow. Metrics are recorded through Prometheus gauges and counters. Traces are emitted through OpenTelemetry when the runtime environment supports export. Logs are configured through the runtime logging setup.
+
+\section{Observability Design}
+\label{sec:observability-design}
+
+Observability is initialized in two places: at the \texttt{api.run} entry point and inside the \texttt{_RemoteController}. This is necessary because distributed execution moves filter execution into a separate process. The driver and the remote actor must both configure diagnostics.
+
+The logging layer configures the Python root logger. The log format includes timestamp, log level, logger name, and message. The log level is controlled by the \texttt{PYSIMBAY_LOG_LEVEL} environment variable, with \texttt{INFO} as the default.
+
+The Prometheus layer starts an HTTP metrics server. Its server IP and port are controlled by \texttt{PYSIMBAY_PROMETHEUS_SERVER_IP} and \texttt{PYSIMBAY_PROMETHEUS_SERVER_PORT}. Per-step gauges are labelled by backend, number of shards, shard size, and GPU allocation per actor.
+
+The metric set includes step index, total step time, predict time, likelihood time, resampling time, effective sample size, effective sample size ratio, total particle count, throughput, weighted estimate mean, weighted estimate standard deviation, weight entropy, and extinction reset state. Counters record resampling events, extinction resets, and input events.
+
+The tracing layer uses OpenTelemetry. It supports OTLP export over HTTP/protobuf or gRPC to Tempo. It includes method-level tracing decorators and helpers for manual span creation and trace-context propagation. The tracing implementation detects Kubernetes environments and skips export when running locally.
+
+\section{Design Summary}
+\label{sec:design-summary}
+
+The design of \texttt{pysimbay} follows a layered separation between user logic and runtime execution. The user defines the estimation problem through \texttt{Problem} and \texttt{Likelihood}. The runtime defines the execution structure through \texttt{api.run}, \texttt{LocalFilter}, \texttt{RayFilter}, workers, simulation backends, and observability modules.
+
+The local and distributed modes share the same driver loop and the same local filter logic. Distributed execution is implemented by moving the full filter into one Ray actor, not by distributing every worker phase. This reduces network round-trips and keeps worker coordination in process.
+
+The simulation layer is problem-agnostic. It does not know which parameter is estimated. The problem layer performs task-specific synchronization between particles and simulation. This supports the main design rule: a new estimable parameter should require a new problem and likelihood, not a new runtime.
+
+\chapter{Implementation}
+\label{chap:implementation}
+
+This chapter describes how the design is implemented in \texttt{pysimbay}. The implementation follows the architectural separation between public data objects, user extension points, filter execution, simulation backends, robot interfaces, observability, and experiment tooling.
+
+\section{Software Package Structure}
+\label{sec:software-package-structure}
+
+The public runtime is exposed through \texttt{pysimbay.api}. The central function is \texttt{run}. This function composes the user problem, step sequence, backend configuration, scene configuration, and optional robot into a complete runtime execution.
+
+Public data transfer objects are defined in \texttt{pysimbay.types}. These objects are frozen dataclasses. The main DTOs are \texttt{Scene}, \texttt{Backend}, \texttt{Step}, and \texttt{Result}. Freezing these objects makes configuration explicit and reduces accidental mutation during runtime execution.
+
+User extension points are implemented in \texttt{pysimbay.problem} and \texttt{pysimbay.likelihood}. The problem abstraction defines task-specific behavior. The likelihood abstraction defines scoring, weight updates, resampling decisions, and resampling behavior.
+
+Filter execution is implemented in the filter package. The worker implementation is located in \texttt{filter/worker.py}. The local filter is located in \texttt{filter/local.py}. The Ray wrapper is located in \texttt{filter/ray.py}. This structure separates the smallest execution unit, the in-process filter, and the distributed proxy.
+
+Simulation backends are implemented under the simulation package. The documented implementations are \texttt{NullSimulation}, \texttt{MujocoSimulation}, and \texttt{WarpSimulation}. The simulation factory, \texttt{build_simulation(scene, backend, num_worlds)}, dispatches to the correct implementation based on \texttt{backend.physics}.
+
+Robot implementations provide driver-side observation and control. The documented implementations are \texttt{MujocoRobot}, \texttt{WarpRobot}, and \texttt{RealRobot}. \texttt{RealRobot} uses ROS 2 Franka subscribers.
+
+Example problem implementations include \texttt{MassProblem}, which estimates object mass as a one-dimensional parameter, and \texttt{Position2DProblem}, which estimates object position as a two-dimensional parameter.
+
+\section{User-Facing API Implementation}
+\label{sec:user-facing-api-implementation}
+
+The \texttt{run} function implements the user-facing API. It accepts a problem, a list of steps, backend configuration, scene configuration, and an optional robot. It returns a \texttt{Result}.
+
+The function first calls \texttt{setup_observability}. This configures logging and starts the Prometheus metrics server. In distributed mode, observability is also configured inside the remote controller actor.
+
+The function then initializes particles. Particle initialization uses either the bounds supplied by the problem or a custom prior supplied through \texttt{Problem.initial_particles}. This allows simple problems to use uniform initialization while more specialized problems can control the initial particle distribution.
+
+The function selects the filter implementation from \texttt{backend.execution}. Local execution builds a \texttt{LocalFilter}. Distributed execution builds a \texttt{RayFilter}. The \texttt{auto} execution mode is part of the backend configuration space, although the exact selection policy is not detailed in the architecture source.
+
+The function then runs the inference loop. For each step, the robot remains active in the loop. The problem extracts control and observation values. These values are passed to the filter. At the end of execution, the runtime returns the decoded estimate, final particles, final weights, history, and metrics snapshot.
+
+\section{Data Transfer Objects}
+\label{sec:data-transfer-objects}
+
+The \texttt{Scene} dataclass defines what is simulated. It includes the optional MuJoCo XML model path, object properties, timestep, and named entities for object body, force sensor, torque sensor, and end-effector site. These names allow problem and simulation code to refer to simulation entities without hard-coding them inside the filter.
+
+The \texttt{Backend} dataclass defines how execution is performed. It includes total particle count, execution mode, physics backend, particles per actor, GPU allocation per actor, CPU allocation per actor, Ray address, Ray runtime environment, device selection, and MuJoCo or Warp tuning parameters such as contact and joint limits.
+
+The \texttt{Step} dataclass defines one timestep of input. It includes a control dictionary, an optional observation dictionary, and an optional state dictionary. The control dictionary represents actuator commands. The observation dictionary can store prerecorded sensor readings. The state dictionary can override or synchronize simulator state.
+
+The \texttt{Result} dataclass defines output. It includes the decoded estimate, final particle array, final weight array, per-step history, and optional metrics snapshot. This gives the user a single output object that contains both the final inference result and diagnostic data.
+
+\section{Problem and Likelihood Implementation}
+\label{sec:problem-likelihood-implementation}
+
+A \texttt{Problem} implementation defines one estimation task. It provides \texttt{bounds}, \texttt{likelihood}, \texttt{propagate}, \texttt{sync}, \texttt{extract_control}, \texttt{extract_observation}, \texttt{initial_state}, \texttt{decode}, and optionally \texttt{initial_particles}.
+
+The \texttt{bounds} method defines the particle state domain. The \texttt{likelihood} method returns the likelihood object used by the filter. The \texttt{propagate} method advances particle values according to the control input. Its default behavior is identity propagation. The \texttt{sync} method synchronizes the simulation with particle states and external state. This method is central for keeping simulation state consistent with the particle array.
+
+The \texttt{extract_control} method reads control values from a \texttt{Step}. The \texttt{extract_observation} method reads observations from either the robot or the step. The \texttt{initial_state} method provides initial conditions. The \texttt{decode} method converts the particle distribution into a user-facing estimate. The default decode behavior is a weighted mean. The \texttt{initial_particles} method allows a custom prior.
+
+A \texttt{Likelihood} implementation defines scoring and weight behavior. The \texttt{score} method compares particles and predicted observations against measured observations. The \texttt{update_weights} method multiplies current weights by likelihood values and normalizes the result. The \texttt{should_resample} method checks the effective sample size threshold. The \texttt{resample} method performs systematic resampling with Cholesky kernel density jitter.
+
+The documented likelihood implementations are \texttt{GaussianLikelihood} and \texttt{ProximityLikelihood}. These implementations share the same filter execution path because the likelihood interface isolates statistical scoring from runtime orchestration.
+
+\section{Worker Implementation}
+\label{sec:worker-implementation}
+
+The worker owns the smallest runtime execution unit. It stores a shard of particles, a shard of weights, the problem object, the likelihood object, and a simulation instance. The simulation instance contains one or more worlds, with the number of worlds matching the shard size.
+
+The \texttt{sync} method prepares simulation state. It calls \texttt{simulation.set_state} and then delegates task-specific synchronization to \texttt{problem.sync}. This design keeps backend state management separate from problem-specific parameter injection.
+
+The \texttt{predict} method advances the shard. It calls \texttt{problem.propagate} to update particles, calls \texttt{simulation.apply_control} to broadcast actuator commands, and calls \texttt{simulation.step} to advance physics. This method is the performance-critical path because simulation stepping dominates the inner loop.
+
+The \texttt{score} method evaluates the shard. It calls \texttt{simulation.get_observation} to obtain predicted sensor readings from the simulated worlds. It then calls \texttt{likelihood.score} to compute per-particle likelihood values for the shard.
+
+The worker does not know whether execution is local or distributed. It is used by \texttt{LocalFilter} in both modes. In distributed execution, workers are still local objects inside the remote controller actor.
+
+\section{Local Filter Implementation}
+\label{sec:local-filter-implementation}
+
+\texttt{LocalFilter} implements the in-process filter. It owns one or more workers, the likelihood object, bounds, a random number generator, history, and supporting state.
+
+A filter step begins by synchronizing each worker. The filter then predicts through each worker. After prediction, it scores each worker and concatenates the resulting likelihood arrays. The filter updates the global weight vector using the likelihood object. It then checks whether resampling should occur.
+
+If resampling is not required, the filter continues with the updated weights. If resampling is required, it calls the likelihood resampling method over the full particle array and then scatters the resampled particles and weights back to workers. Simulation state reordering is handled through the simulation interface.
+
+The local filter also records history and metrics. Step metrics are built from raw particle and weight arrays and then pushed to Prometheus gauges. This allows local execution to expose the same type of diagnostic data as distributed execution.
+
+\section{Distributed Runtime Implementation with Ray}
+\label{sec:distributed-runtime-ray}
+
+The distributed runtime is implemented in \texttt{filter/ray.py}. The public distributed object is \texttt{RayFilter}. It is a driver-side proxy that communicates with a single \texttt{_RemoteController} Ray actor.
+
+The remote controller is responsible for creating the runtime inside the remote process. It calls observability setup during initialization. It creates local workers using \texttt{build_simulation} for each shard. It wraps these workers in a \texttt{LocalFilter}. It exposes remote methods for initialization, step execution, snapshot retrieval, and cleanup.
+
+Each \texttt{RayFilter.step} call forwards control, observation, and state to the controller. The controller executes \texttt{LocalFilter.step} remotely. If the driver needs current output, it requests a snapshot. The snapshot returns particles, weights, estimate, and metrics.
+
+This implementation deliberately avoids distributing individual worker phases as separate Ray operations. The current distributed path has one controller actor and in-process workers. This reduces remote call count and avoids worker-to-worker network communication. The trade-off is centralized coordination inside the controller actor.
+
+The architecture source describes this as an improvement over a previous design with many \texttt{ray.get} barriers per step. In the current design, distributed execution communicates with one actor. The step operation sends small dictionaries, and the snapshot operation returns the particle and weight arrays plus estimate and metrics.
+
+\section{Simulation Backend Implementation}
+\label{sec:simulation-backend-implementation}
+
+The simulation interface is implemented by \texttt{NullSimulation}, \texttt{MujocoSimulation}, and \texttt{WarpSimulation}. All three implementations follow the same abstract interface, which allows the worker and filter layers to remain backend-independent.
+
+The \texttt{NullSimulation} backend provides a no-physics path. It is useful for testing runtime logic without a physics engine.
+
+The \texttt{MujocoSimulation} backend provides CPU physics execution. In the documented performance model, this backend performs sequential CPU MuJoCo calls.
+
+The \texttt{WarpSimulation} backend provides GPU physics execution. In the documented performance model, this backend uses batched GPU kernels. Each worker runs \texttt{num_worlds} physics steps through its simulation instance.
+
+The factory function \texttt{build_simulation(scene, backend, num_worlds)} selects the correct implementation from \texttt{backend.physics}. This keeps backend dispatch out of the worker implementation. A worker receives a simulation object and uses the abstract simulation methods.
+
+\section{State Management and Resampling Implementation}
+\label{sec:state-management-resampling}
+
+Particle state is represented as NumPy-style arrays. Each worker owns a shard of the full particle population. The filter coordinates the global particle array and weight vector across workers.
+
+Weight update is implemented by element-wise multiplication between current weights and likelihoods, followed by normalization. If the total weight collapses to zero or becomes invalid, the implementation resets the weights to a uniform distribution. This extinction recovery prevents the runtime from continuing with unusable numerical state.
+
+Resampling is implemented by the likelihood object. The documented implementation uses systematic resampling and Cholesky kernel density jitter. The operation runs over the full concatenated particle array on the controller side of the filter, not separately inside workers.
+
+The computational cost of resampling is described as \texttt{O(N log N)} for the search operation and \texttt{O(N * D^2)} for the Cholesky component, where \texttt{N} is the number of particles and \texttt{D} is the particle dimension.
+
+After resampling, the filter must scatter updated particle and weight shards back to workers. The simulation backend must then preserve the correspondence between particle order and simulator state. The simulation interface supports this through \texttt{reorder_state(ancestry)}.
+
+\section{Observability Implementation}
+\label{sec:observability-implementation}
+
+Observability is implemented through logging, Prometheus metrics, diagnostics utilities, and OpenTelemetry tracing.
+
+The logging module configures the Python root logger. The log format contains timestamp, level, logger name, and message. The log level is controlled through \texttt{PYSIMBAY_LOG_LEVEL}. This allows runtime verbosity to be changed without modifying code.
+
+The metrics module starts a Prometheus HTTP server. Its default port is \texttt{8000}. The server IP and port can be controlled through \texttt{PYSIMBAY_PROMETHEUS_SERVER_IP} and \texttt{PYSIMBAY_PROMETHEUS_SERVER_PORT}.
+
+The diagnostics module builds step snapshots and records metrics. The step snapshot is computed from raw arrays. The metrics recorder pushes values to Prometheus gauges and counters. The documented implementation records approximately thirty gauges per step through label lookups and \texttt{set} calls.
+
+The recorded gauges include step index, total step time, predict time, likelihood time, resampling time, effective sample size, effective sample size ratio, particle count, throughput, weighted estimate mean, weighted estimate standard deviation, weight entropy, and extinction reset status. The counters include total resampling count, extinction reset count, and input event count.
+
+The tracing module supports OpenTelemetry export through OTLP over HTTP/protobuf or gRPC. It provides a \texttt{@trace_methods} decorator for class-level method instrumentation and helper functions for manual span creation and trace-context injection. The default endpoint targets a Tempo service, and export is skipped when the runtime detects local execution instead of Kubernetes.
+
+\section{Experiment Runner Implementation}
+\label{sec:experiment-runner}
+
+The experiment runner is implemented in \texttt{demo/run_experiment.py}. It accepts a dictionary of resource allocation parameters. These include experiment name, total particle count, particles per worker, GPU fraction per worker, and node GPU capacity.
+
+The runner derives the number of workers from the length of the particles-per-worker list. It derives workers per node from node GPU capacity divided by GPU fraction per worker. It derives the number of nodes from the number of workers and workers per node.
+
+The runner validates that the sum of all particles assigned to workers equals the total particle count. It logs the full topology before each run. It then prints a summary table containing estimated mass, error, duration, worker count, and node count.
+
+This tool supports reproducible evaluation because resource allocation is represented explicitly. It also separates experiment configuration from the core runtime API.
+
+\section{Implementation Summary}
+\label{sec:implementation-summary}
+
+The implementation realizes the design as a layered runtime library. The API layer provides one composition root. The type layer provides frozen configuration and result objects. The problem and likelihood layers provide user extension points. The worker and filter layers implement the particle-filter execution loop. The simulation layer provides interchangeable physics backends. The robot layer provides driver-side sensor and control access. The observability layer exposes runtime and inference diagnostics.
+
+Local and distributed execution share the same filter implementation. Local execution uses \texttt{LocalFilter} directly. Distributed execution uses \texttt{RayFilter} to call a remote controller actor that owns a \texttt{LocalFilter}. This structure keeps the algorithmic sequence consistent across execution modes.
+
+The current architecture favors coarse-grained distributed execution. It wraps the full filter inside one Ray actor and keeps workers in process. This reduces network round-trips and avoids worker-to-worker communication. It also means that the system should not be described as a multi-actor distributed particle filter with decentralized shard coordination. Its factual design is a problem-agnostic runtime with local workers and an optional remote controller boundary.
