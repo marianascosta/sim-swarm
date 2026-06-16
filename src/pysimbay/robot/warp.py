@@ -216,26 +216,30 @@ class WarpRobot(Robot):
 
     def set_state(self, state: dict[str, Any]) -> None:
         self.sync_host()
+        nworld = self.nworld
         if "qpos" in state:
             qpos = np.asarray(state["qpos"], dtype=float)
             self.data.qpos[: min(qpos.size, self.data.qpos.size)] = qpos[
                 : min(qpos.size, self.data.qpos.size)
             ]
+            host = np.asarray(self.data.qpos, dtype=np.float32)
+            self._copy_to_device(self.warp_data.qpos, np.broadcast_to(host, (nworld, host.size)).copy())
         if "qvel" in state:
             qvel = np.asarray(state["qvel"], dtype=float)
             self.data.qvel[: min(qvel.size, self.data.qvel.size)] = qvel[
                 : min(qvel.size, self.data.qvel.size)
             ]
+            host = np.asarray(self.data.qvel, dtype=np.float32)
+            self._copy_to_device(self.warp_data.qvel, np.broadcast_to(host, (nworld, host.size)).copy())
         if "ctrl" in state:
             ctrl = np.asarray(state["ctrl"], dtype=float)
             self.data.ctrl[: min(ctrl.size, self.data.ctrl.size)] = ctrl[
                 : min(ctrl.size, self.data.ctrl.size)
             ]
-        self.warp_data = mjw.put_data(self.model, self.data, nworld=self.nworld)
-        self._ctrl = np.repeat(
-            np.asarray(self.data.ctrl, dtype=np.float32)[None, :], self.nworld, axis=0,
-        )
-        self._copy_to_device(self.warp_data.ctrl, self._ctrl)
+            self._ctrl = np.repeat(
+                np.asarray(self.data.ctrl, dtype=np.float32)[None, :], nworld, axis=0,
+            )
+            self._copy_to_device(self.warp_data.ctrl, self._ctrl)
         self.forward()
 
     def set_body_masses_from_particles(

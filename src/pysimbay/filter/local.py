@@ -68,6 +68,8 @@ class LocalFilter:
         control: dict[str, Any],
         observation: dict[str, Any],
         state: dict[str, Any] | None = None,
+        *,
+        post_state: dict[str, Any] | None = None,
     ) -> None:
         started = time.perf_counter()
         predict_time_ms = 0.0
@@ -123,13 +125,16 @@ class LocalFilter:
                     (self.min_bound, self.max_bound),
                     self.rng,
                 )
-                self._scatter_state(state)
                 resampled = True
                 ess_after = 1.0 / max(float(np.sum(self.weights ** 2)), 1e-30)
                 logger.info(
                     "resample step=%d ess_before=%.1f ess_after=%.1f N=%d",
                     self._step_index, ess_before, ess_after, self.N,
                 )
+            self._scatter_state(
+                post_state if post_state is not None else state,
+                full=resampled,
+            )
             resample_time_ms = elapsed_ms(phase_started)
             step_time_ms = elapsed_ms(started)
 
@@ -198,13 +203,18 @@ class LocalFilter:
             worker.set_weights(self.weights[offset:next_offset])
             offset = next_offset
 
-    def _scatter_state(self, state: dict[str, Any] | None) -> None:
+    def _scatter_state(self, state: dict[str, Any] | None, *, full: bool = False) -> None:
         offset = 0
         for worker in self.workers:
             next_offset = offset + worker.num_particles
-            worker.set_state(
-                self.particles[offset:next_offset],
-                self.weights[offset:next_offset],
-                state,
-            )
+            if full:
+                worker.set_state(
+                    self.particles[offset:next_offset],
+                    self.weights[offset:next_offset],
+                    state,
+                )
+            else:
+                worker.particles = np.ascontiguousarray(self.particles[offset:next_offset], dtype=float)
+                worker.set_weights(self.weights[offset:next_offset])
+                worker.problem.sync(worker.particles, worker.simulation, state)
             offset = next_offset

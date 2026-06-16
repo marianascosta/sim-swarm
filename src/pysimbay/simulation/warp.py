@@ -124,4 +124,10 @@ class WarpSimulation(Simulation):
         if address is None:
             return np.zeros((self._num_worlds, 3), dtype=float)
         sensor_data = self.warp_data.sensordata.numpy()
-        return np.asarray(sensor_data[:, int(address): int(address) + 3], dtype=float)
+        raw = np.asarray(sensor_data[:, int(address): int(address) + 3], dtype=float)
+        if robot.ee_site_id == -1:
+            return raw
+        site_xmat = self.warp_data.site_xmat.numpy()
+        sid = robot.ee_site_id
+        site_rots = site_xmat[:, sid]  # (nworld, 3, 3)
+        return -np.einsum('nij,nj->ni', site_rots, raw)

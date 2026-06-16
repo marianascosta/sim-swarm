@@ -57,6 +57,14 @@ class MassProblem(Problem):
             resample_ess_ratio=self.resample_ess_ratio,
         )
 
+    def propagate(
+        self,
+        particles: np.ndarray,
+        control: dict[str, Any],
+    ) -> np.ndarray:
+        noise = self._rng.normal(0.0, 0.001, size=particles.shape)
+        return np.clip(particles + noise, self.prior[0], self.prior[1])
+
     def sync(
         self,
         particles: np.ndarray,
@@ -66,6 +74,17 @@ class MassProblem(Problem):
         set_body_masses = getattr(sim, "set_body_masses", None)
         if set_body_masses is not None:
             set_body_masses(self.object_body, particles[:, 0])
+
+
+    def extract_control(self, step: Step, robot: Any | None = None) -> dict[str, Any]:
+        # The planned control remains the command source. If the caller passes an
+        # empty control, fall back to the control currently held by the real/control
+        # robot. In either case extract_state() below snapshots the same robot
+        # state for this filter step, so every particle sim is synchronized before
+        # prediction.
+        if step.control:
+            return dict(step.control)
+        return _read_robot_control(robot)
 
     def extract_observation(
         self,
@@ -82,7 +101,67 @@ class MassProblem(Problem):
                 self._rng = np.random.default_rng()
             measurement += float(self._rng.normal(0.0, self.noise_std))
         measurement += self.torque_offset - self.sensor_bias
+        if self.sensor == "torque_y":
+            return {"measurement": measurement, "torques": measurement}
         return {"measurement": measurement}
+
+    def extract_state(
+        self,
+        robot: Any | None,
+        step: Step,
+        default: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        if step.state:
+            return dict(step.state)
+        if robot is not None:
+            get_state = getattr(robot, "get_state", None)
+            if get_state is not None:
+                return dict(get_state())
+        return default
+
+    def after_step(
+        self,
+        robot: Any | None,
+        step: Step,
+        control: dict[str, Any] | None = None,
+    ) -> None:
+        if robot is not None:
+            _advance_robot(robot, control if control is not None else step.control)
+
+
+def _read_robot_control(robot: Any | None) -> dict[str, Any]:
+    if robot is None:
+        return {}
+    data = getattr(robot, "data", None)
+    if data is None:
+        get_joints_pos = getattr(robot, "get_joints_pos", None)
+        if get_joints_pos is None:
+            return {}
+        return {"joints": np.asarray(get_joints_pos(), dtype=float)[:7].copy()}
+    ctrl = np.asarray(data.ctrl, dtype=float)
+    control: dict[str, Any] = {}
+    if ctrl.size >= 7:
+        control["joints"] = ctrl[:7].copy()
+    if ctrl.size > 7:
+        control["gripper"] = float(ctrl[7]) * 0.08 / 255.0
+    return control
+
+def _advance_robot(robot: Any, control: dict[str, Any]) -> None:
+    if not control:
+        return
+    apply_control = getattr(robot, "apply_control", None)
+    if apply_control is None:
+        return
+    apply_control(control)
+    model = getattr(robot, "model", None)
+    data = getattr(robot, "data", None)
+    if model is not None and data is not None:
+        import mujoco
+
+        mujoco.mj_step(model, data)
+    sync = getattr(robot, "sync", None)
+    if sync is not None:
+        sync()
 
 
 def _read_mass_sensor(robot: Any, sensor: str) -> float:
