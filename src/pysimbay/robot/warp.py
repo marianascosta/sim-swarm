@@ -215,32 +215,17 @@ class WarpRobot(Robot):
         }
 
     def set_state(self, state: dict[str, Any]) -> None:
-        self.sync_host()
         nworld = self.nworld
         if "qpos" in state:
-            qpos = np.asarray(state["qpos"], dtype=float)
-            self.data.qpos[: min(qpos.size, self.data.qpos.size)] = qpos[
-                : min(qpos.size, self.data.qpos.size)
-            ]
-            host = np.asarray(self.data.qpos, dtype=np.float32)
-            self._copy_to_device(self.warp_data.qpos, np.broadcast_to(host, (nworld, host.size)).copy())
+            qpos = np.asarray(state["qpos"], dtype=np.float32)
+            self._copy_to_device(self.warp_data.qpos, np.broadcast_to(qpos, (nworld, qpos.shape[0])).copy())
         if "qvel" in state:
-            qvel = np.asarray(state["qvel"], dtype=float)
-            self.data.qvel[: min(qvel.size, self.data.qvel.size)] = qvel[
-                : min(qvel.size, self.data.qvel.size)
-            ]
-            host = np.asarray(self.data.qvel, dtype=np.float32)
-            self._copy_to_device(self.warp_data.qvel, np.broadcast_to(host, (nworld, host.size)).copy())
+            qvel = np.asarray(state["qvel"], dtype=np.float32)
+            self._copy_to_device(self.warp_data.qvel, np.broadcast_to(qvel, (nworld, qvel.shape[0])).copy())
         if "ctrl" in state:
-            ctrl = np.asarray(state["ctrl"], dtype=float)
-            self.data.ctrl[: min(ctrl.size, self.data.ctrl.size)] = ctrl[
-                : min(ctrl.size, self.data.ctrl.size)
-            ]
-            self._ctrl = np.repeat(
-                np.asarray(self.data.ctrl, dtype=np.float32)[None, :], nworld, axis=0,
-            )
+            ctrl = np.asarray(state["ctrl"], dtype=np.float32)
+            self._ctrl = np.broadcast_to(ctrl, (nworld, ctrl.shape[0])).copy()
             self._copy_to_device(self.warp_data.ctrl, self._ctrl)
-        self.forward()
 
     def set_body_masses_from_particles(
         self,
@@ -259,7 +244,6 @@ class WarpRobot(Robot):
         body_mass[:, body_id] = masses
         self.warp_model.body_mass = wp.array(body_mass, dtype=wp.float32)
         mjw.set_const(self.warp_model, self.warp_data)
-        mjw.forward(self.warp_model, self.warp_data)
         self.mark_host_dirty()
 
     def reorder_worlds(self, ancestry: NDArray[np.int_]) -> None:

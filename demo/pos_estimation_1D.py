@@ -126,6 +126,7 @@ def _sweep(robot, pf, start_pos, end_pos, target_quat, settings) -> None:
         target_quat=target_quat, sweep_vel=settings.velocity,
         safety_distance=settings.safety_distance,
         visualize=not USE_REAL_ROBOT and not HEADLESS,
+        object_half_size=settings.block_half_size,
     )
 
 

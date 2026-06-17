@@ -6,7 +6,8 @@ by a category key (e.g. physics) when comparing.
 
     python benchmarks/plots.py warp-vs-cpu  benchmarks/results/<sweep>   # 2 curves
     python benchmarks/plots.py particles    benchmarks/results/<sweep>   # 1 curve
-    python benchmarks/plots.py workers       benchmarks/results/<sweep>  # 1 curve
+    python benchmarks/plots.py workers      benchmarks/results/<sweep>   # 1 curve
+    python benchmarks/plots.py mujoco-backend-summary benchmarks/results/<sweep>
 """
 from __future__ import annotations
 
@@ -20,6 +21,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 COLORS = ["#111827", "#2563eb", "#059669", "#d97706", "#7c3aed", "#dc2626"]
+MIB = 1.0 / (1024.0 * 1024.0)
+MUJOCO_BACKEND_ORDER = ["mujoco", "mujoco-warp", "pysimbay-ray"]
+MUJOCO_BACKEND_LABELS = {
+    "mujoco": "MuJoCo",
+    "mujoco-warp": "MuJoCo-Warp",
+    "pysimbay-ray": "MuJoCo-Warp + Ray.io (PySimbay)",
+}
 
 
 def load_rows(path: Path) -> list[dict[str, Any]]:
@@ -44,7 +52,7 @@ def plot_throughput(
     title: str,
     group_key: str | None = None,
     y_key: str = "throughput_steps_per_s",
-    ylabel: str = "Steps / second",
+    ylabel: str = "Filter steps / second",
 ) -> Path:
     """One line per `group_key` value; x = `x_key`, y = mean `y_key`."""
     if not rows:
@@ -86,24 +94,30 @@ def plot_throughput(
     return output_path
 
 
-# The three supported comparison plots.
+# Basic sweep comparison plots.
 PLOTS = {
     "warp-vs-cpu": dict(
         x_key="num_particles", xlabel="Number of particles", group_key="physics",
-        title="Simulation throughput: MuJoCo Warp vs MuJoCo", filename="throughput_warp_vs_cpu.png",
+        title="Control-loop throughput: MuJoCo-Warp vs MuJoCo",
+        filename="throughput_warp_vs_cpu.png",
     ),
     "particles": dict(
         x_key="num_particles", xlabel="Number of particles", group_key=None,
-        title="Simulation throughput by particle count", filename="throughput_by_particles.png",
+        title="Control-loop throughput by particle count", filename="throughput_by_particles.png",
+    ),
+    "world-particles": dict(
+        x_key="num_particles", xlabel="Number of particles", group_key=None,
+        y_key="world_steps_per_s", ylabel="World steps / second",
+        title="Simulation throughput by particle count", filename="world_throughput_by_particles.png",
     ),
     "workers": dict(
         x_key="num_workers", xlabel="Number of workers", group_key=None,
-        title="Simulation throughput by workers (distributed)", filename="throughput_by_workers.png",
+        title="Control-loop throughput by workers (distributed)", filename="throughput_by_workers.png",
     ),
     # Same data as "workers", relabelled: each worker stands in for one node.
     "nodes": dict(
         x_key="num_workers", xlabel="Number of nodes", group_key=None,
-        title="Simulation throughput by nodes (distributed)", filename="throughput_by_nodes.png",
+        title="Control-loop throughput by nodes (distributed)", filename="throughput_by_nodes.png",
     ),
 }
 
@@ -116,6 +130,8 @@ def render(plot: str, sweep: Path, output_path: Path | None = None) -> Path:
         rows, out,
         x_key=str(spec["x_key"]), xlabel=str(spec["xlabel"]),
         title=str(spec["title"]), group_key=spec["group_key"],
+        y_key=str(spec.get("y_key", "throughput_steps_per_s")),
+        ylabel=str(spec.get("ylabel", "Filter steps / second")),
     )
 
 
@@ -290,10 +306,243 @@ def render_run(plot: str, run_path: Path, output_path: Path | None = None) -> Pa
 
 
 # ---------------------------------------------------------------------------
+# Backend comparison: local CPU, local Warp, distributed Warp
+# ---------------------------------------------------------------------------
+
+def _mujoco_backend_key(row: dict[str, Any]) -> str | None:
+    execution = str(row.get("execution", "local"))
+    physics = str(row.get("physics", ""))
+
+    if execution == "local" and physics == "cpu":
+        return "mujoco"
+    if execution == "local" and physics == "warp":
+        return "mujoco-warp"
+    if execution == "distributed" and physics == "warp":
+        return "pysimbay-ray"
+    return None
+
+
+def _mujoco_backend_groups(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    grouped: dict[str, list[dict[str, Any]]] = {key: [] for key in MUJOCO_BACKEND_ORDER}
+    for row in rows:
+        key = _mujoco_backend_key(row)
+        if key:
+            grouped[key].append(row)
+    if not any(grouped.values()):
+        raise ValueError("no MuJoCo/MuJoCo-Warp/Ray.io benchmark rows to plot")
+    return grouped
+
+
+def _mujoco_backend_label(key: str, rows: list[dict[str, Any]]) -> str:
+    label = MUJOCO_BACKEND_LABELS[key]
+    if key == "pysimbay-ray":
+        actors = sorted({int(_num(row, "num_actors", _num(row, "num_workers", 1.0))) for row in rows})
+        if len(actors) == 1:
+            return f"{label}, {actors[0]} actors"
+    return label
+
+
+def _metric_by_particles(
+    rows: list[dict[str, Any]],
+    y_key: str,
+    *,
+    scale: float = 1.0,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    by_particles: dict[float, list[float]] = {}
+    for row in rows:
+        by_particles.setdefault(_num(row, "num_particles"), []).append(_num(row, y_key) * scale)
+    points = sorted(by_particles.items())
+    particles = np.array([point[0] for point in points])
+    means = np.array([float(np.mean(point[1])) for point in points])
+    stds = np.array([
+        float(np.std(point[1], ddof=1)) if len(point[1]) > 1 else 0.0
+        for point in points
+    ])
+    counts = np.array([len(point[1]) for point in points])
+    return particles, means, stds, counts
+
+
+def _draw_backend_metric(
+    ax: Any,
+    groups: dict[str, list[dict[str, Any]]],
+    y_key: str,
+    *,
+    title: str,
+    ylabel: str,
+    scale: float = 1.0,
+) -> None:
+    all_particles: list[float] = []
+    for index, key in enumerate(MUJOCO_BACKEND_ORDER):
+        rows = groups[key]
+        if not rows:
+            continue
+        particles, means, stds, counts = _metric_by_particles(rows, y_key, scale=scale)
+        all_particles.extend(float(p) for p in particles)
+        label = _mujoco_backend_label(key, rows)
+        color = COLORS[index % len(COLORS)]
+        if np.any(counts > 1):
+            ax.errorbar(
+                particles,
+                means,
+                yerr=stds,
+                marker="o",
+                linewidth=1.8,
+                capsize=3,
+                color=color,
+                label=label,
+            )
+        else:
+            ax.plot(particles, means, marker="o", linewidth=1.8, color=color, label=label)
+
+    ax.set_title(title)
+    ax.set_xlabel("Number of particles")
+    ax.set_ylabel(ylabel)
+    ax.grid(True, axis="y", color="#e5e7eb", linewidth=0.8)
+    if all_particles and all(x.is_integer() for x in all_particles):
+        ax.set_xticks(sorted(set(all_particles)))
+
+
+def plot_mujoco_backends(rows: list[dict[str, Any]], output_path: Path) -> Path:
+    """Control-loop throughput for MuJoCo, local MuJoCo-Warp, and Ray.io Warp."""
+    groups = _mujoco_backend_groups(rows)
+
+    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 10})
+    fig, ax = plt.subplots(figsize=(7.8, 4.8), layout="constrained")
+    _draw_backend_metric(
+        ax,
+        groups,
+        "throughput_steps_per_s",
+        title="Backend comparison: control-loop throughput",
+        ylabel="Filter steps / second",
+    )
+    ax.legend(frameon=False)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=220)
+    plt.close(fig)
+    return output_path
+
+
+def plot_mujoco_backend_summary(rows: list[dict[str, Any]], output_path: Path) -> Path:
+    """Publication-facing backend comparison: speed, engine work, latency, accuracy."""
+    groups = _mujoco_backend_groups(rows)
+
+    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 9})
+    fig, axes = plt.subplots(2, 2, figsize=(11.0, 7.2), layout="constrained")
+    panels = [
+        ("throughput_steps_per_s", "Control-loop throughput", "Filter steps / second", 1.0),
+        ("world_steps_per_s", "Simulation throughput", "World steps / second", 1.0),
+        ("median_steady_wall_time_ms", "Per-step latency", "Median steady-state latency (ms)", 1.0),
+        ("abs_error", "Estimator accuracy", "Final absolute error (kg)", 1.0),
+    ]
+    for ax, (key, title, ylabel, scale) in zip(axes.flat, panels):
+        _draw_backend_metric(ax, groups, key, title=title, ylabel=ylabel, scale=scale)
+
+    handles, labels = axes.flat[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncols=min(3, len(labels)), frameon=False)
+    fig.suptitle("MuJoCo vs MuJoCo-Warp vs MuJoCo-Warp + Ray.io (PySimbay)", fontsize=12)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=220)
+    plt.close(fig)
+    return output_path
+
+
+def plot_mujoco_backend_speedup(rows: list[dict[str, Any]], output_path: Path) -> Path:
+    """Speedup of accelerated backends over matched-particle MuJoCo CPU runs."""
+    groups = _mujoco_backend_groups(rows)
+    baseline_rows = groups["mujoco"]
+    if not baseline_rows:
+        raise ValueError("need MuJoCo baseline rows for backend speedup")
+
+    base_particles, base_throughput, _, _ = _metric_by_particles(
+        baseline_rows,
+        "throughput_steps_per_s",
+    )
+    baseline = {
+        float(particle): float(throughput)
+        for particle, throughput in zip(base_particles, base_throughput)
+        if throughput > 0
+    }
+    if not baseline:
+        raise ValueError("MuJoCo baseline throughput is zero or missing")
+
+    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 10})
+    fig, ax = plt.subplots(figsize=(7.8, 4.8), layout="constrained")
+    ax.axhline(1.0, color="#9ca3af", linestyle="--", linewidth=1.3, label="MuJoCo baseline")
+
+    plotted = False
+    for index, key in enumerate(MUJOCO_BACKEND_ORDER[1:], start=1):
+        rows_ = groups[key]
+        if not rows_:
+            continue
+        particles, throughput, _, _ = _metric_by_particles(rows_, "throughput_steps_per_s")
+        matched = [
+            (float(particle), float(value) / baseline[float(particle)])
+            for particle, value in zip(particles, throughput)
+            if float(particle) in baseline and baseline[float(particle)] > 0
+        ]
+        if not matched:
+            continue
+        plotted = True
+        xs = np.array([point[0] for point in matched])
+        ys = np.array([point[1] for point in matched])
+        ax.plot(
+            xs,
+            ys,
+            marker="o",
+            linewidth=1.8,
+            color=COLORS[index % len(COLORS)],
+            label=_mujoco_backend_label(key, rows_),
+        )
+
+    if not plotted:
+        raise ValueError("need accelerated rows with particle counts matching the MuJoCo baseline")
+
+    particles = sorted(baseline)
+    ax.set_title("Backend speedup over MuJoCo")
+    ax.set_xlabel("Number of particles")
+    ax.set_ylabel("Speedup over MuJoCo (x)")
+    if particles and all(float(p).is_integer() for p in particles):
+        ax.set_xticks(particles)
+    ax.grid(True, axis="y", color="#e5e7eb", linewidth=0.8)
+    ax.legend(frameon=False)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=220)
+    plt.close(fig)
+    return output_path
+
+
+def plot_mujoco_backend_resources(rows: list[dict[str, Any]], output_path: Path) -> Path:
+    """Resource cost side-by-side for the three MuJoCo execution modes."""
+    groups = _mujoco_backend_groups(rows)
+
+    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 9})
+    fig, axes = plt.subplots(2, 2, figsize=(11.0, 7.2), layout="constrained")
+    panels = [
+        ("total_cpu_time_seconds", "CPU work", "CPU time (CPU-seconds)", 1.0),
+        ("peak_cpu_memory_bytes", "Host RAM", "Peak node RAM (MiB)", MIB),
+        ("peak_gpu_memory_bytes", "GPU memory", "Peak VRAM (MiB)", MIB),
+        ("peak_gpu_utilization_pct", "GPU activity", "Peak GPU utilization (%)", 1.0),
+    ]
+    for ax, (key, title, ylabel, scale) in zip(axes.flat, panels):
+        _draw_backend_metric(ax, groups, key, title=title, ylabel=ylabel, scale=scale)
+
+    handles, labels = axes.flat[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncols=min(3, len(labels)), frameon=False)
+    fig.suptitle("Backend resource cost by particle count", fontsize=12)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=220)
+    plt.close(fig)
+    return output_path
+
+
+# ---------------------------------------------------------------------------
 # Physical resource usage across a sweep (absolute values, not percentages)
 # ---------------------------------------------------------------------------
 
-MIB = 1.0 / (1024.0 * 1024.0)
 # (summary key, panel title, y-axis label, scale)
 RESOURCE_PANELS = [
     ("peak_cpu_memory_bytes", "RAM", "Peak RAM used (MiB)", MIB),
@@ -386,16 +635,23 @@ def render_resources(sweep: Path, output_path: Path | None = None) -> Path:
 # Scaling-model plots (fit the per-step cost law from a sweep)
 # ---------------------------------------------------------------------------
 
-def _step_time_fit(rows: list[dict[str, Any]]) -> tuple[np.ndarray, np.ndarray, float, float]:
+def _step_time_fit(
+    rows: list[dict[str, Any]],
+    *,
+    max_particles: float | None = None,
+) -> tuple[np.ndarray, np.ndarray, float, float]:
     """Fit median step time vs particle count: step_ms = a + b*N.
 
     Returns (particles, mean_step_ms_per_particle_count, a_fixed_ms, b_marginal_ms).
     """
     by_n: dict[float, list[float]] = {}
     for row in rows:
+        particles = _num(row, "num_particles")
+        if max_particles is not None and particles > max_particles:
+            continue
         ms = _num(row, "median_steady_wall_time_ms")
         if ms > 0:
-            by_n.setdefault(_num(row, "num_particles"), []).append(ms)
+            by_n.setdefault(particles, []).append(ms)
     points = sorted(by_n.items())
     if len(points) < 2:
         raise ValueError("need >=2 distinct particle counts to fit the scaling model")
@@ -405,26 +661,73 @@ def _step_time_fit(rows: list[dict[str, Any]]) -> tuple[np.ndarray, np.ndarray, 
     return particles, step_ms, float(a), float(b)
 
 
-def plot_steptime_fit(rows: list[dict[str, Any]], output_path: Path) -> Path:
-    """Per-step latency vs particles, with the linear fit and the fixed/marginal
-    decomposition annotated — the Amdahl serial term made visible."""
-    particles, step_ms, a, b = _step_time_fit(rows)
-    grid = np.linspace(0, particles.max() * 1.05, 100)
+def _particle_axis_limit(particles: np.ndarray, *, cap: float = 5000.0) -> float:
+    """Right x-limit for paper figures: just beyond data, never beyond cap."""
+    measured_max = float(np.max(particles))
+    padded = measured_max * 1.08
+    return min(cap, max(measured_max, padded))
 
-    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 10})
-    fig, ax = plt.subplots(figsize=(7.5, 4.6), layout="constrained")
-    ax.scatter(particles, step_ms, s=36, color="#111827", zorder=3, label="measured")
-    ax.plot(grid, a + b * grid, color="#2563eb", linewidth=1.8,
-            label=f"fit: {a:.1f} ms + {b*1000:.2f} µs·N")
-    ax.axhline(a, color="#dc2626", linestyle="--", linewidth=1.2,
-               label=f"fixed floor ≈ {a:.0f} ms (state sync)")
-    ax.set_title("Per-step latency vs particle count (linear fit)")
+
+def _nice_ylim(values: np.ndarray, *, lower: float = 0.0, pad: float = 0.12) -> tuple[float, float]:
+    finite = values[np.isfinite(values)]
+    if finite.size == 0:
+        return lower, 1.0
+    upper = float(np.max(finite))
+    if upper <= lower:
+        upper = lower + 1.0
+    return lower, upper * (1.0 + pad)
+
+
+def _padded_ylim(values: np.ndarray, *, pad: float = 0.12) -> tuple[float, float]:
+    finite = values[np.isfinite(values)]
+    if finite.size == 0:
+        return 0.0, 1.0
+    low = float(np.min(finite))
+    high = float(np.max(finite))
+    if high <= low:
+        margin = max(1.0, abs(high) * pad)
+        return low - margin, high + margin
+    margin = (high - low) * pad
+    return max(0.0, low - margin), high + margin
+
+
+def plot_steptime_fit(rows: list[dict[str, Any]], output_path: Path) -> Path:
+    """Paper-facing latency model: measured step time and a compact linear fit."""
+    particles, step_ms, a, b = _step_time_fit(rows, max_particles=5000.0)
+    x_max = _particle_axis_limit(particles)
+    grid = np.linspace(0, x_max, 200)
+    fitted = a + b * grid
+    marginal_at_max = b * float(np.max(particles))
+
+    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 11})
+    fig, ax = plt.subplots(figsize=(6.8, 4.2), layout="constrained")
+    ax.plot(grid, fitted, color="#2563eb", linewidth=2.0, label="Linear fit")
+    ax.scatter(particles, step_ms, s=42, color="#111827", zorder=3, label="Measured")
+    ax.axhline(a, color="#9ca3af", linestyle="--", linewidth=1.2)
+
+    annotation = (
+        f"step time = {a:.0f} ms + {b * 1000:.1f} us x particles\n"
+        f"fixed term: {a:.0f} ms\n"
+        f"particle term at {int(np.max(particles)):,}: {marginal_at_max:.0f} ms"
+    )
+    ax.text(
+        0.03,
+        0.97,
+        annotation,
+        transform=ax.transAxes,
+        va="top",
+        ha="left",
+        fontsize=9.5,
+        bbox={"boxstyle": "round,pad=0.35", "facecolor": "white", "edgecolor": "#e5e7eb"},
+    )
+
+    ax.set_title("Single-GPU step latency model")
     ax.set_xlabel("Number of particles")
-    ax.set_ylabel("Median step wall-time (ms)")
-    ax.set_xlim(left=0)
-    ax.set_ylim(bottom=0)
+    ax.set_ylabel("Median filter-step latency (ms)")
+    ax.set_xlim(float(np.min(particles)) * 0.92, x_max)
+    ax.set_ylim(*_padded_ylim(np.concatenate([step_ms, fitted]), pad=0.12))
     ax.grid(True, axis="y", color="#e5e7eb", linewidth=0.8)
-    ax.legend(frameon=False)
+    ax.legend(frameon=False, loc="lower right")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, dpi=220)
     plt.close(fig)
@@ -432,31 +735,51 @@ def plot_steptime_fit(rows: list[dict[str, Any]], output_path: Path) -> Path:
 
 
 def plot_throughput_model(rows: list[dict[str, Any]], output_path: Path) -> Path:
-    """World-steps/s vs particles with the fitted model, hardware asymptote, and
-    saturation knee — the single-GPU scaling-ceiling figure."""
-    particles, step_ms, a, b = _step_time_fit(rows)
+    """Paper-facing world-throughput model, bounded to the measured particle regime."""
+    particles, step_ms, a, b = _step_time_fit(rows, max_particles=5000.0)
     measured = particles * 1000.0 / step_ms
     asymptote = 1000.0 / b if b > 0 else float("inf")
     knee = a / b if b > 0 else 0.0
-    grid = np.linspace(particles.min(), max(particles.max(), knee * 2.5), 200)
+    x_max = _particle_axis_limit(particles)
+    grid = np.linspace(float(np.min(particles)), x_max, 200)
     model = grid * 1000.0 / (a + b * grid)
+    show_knee = 0 < knee <= x_max
 
-    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 10})
-    fig, ax = plt.subplots(figsize=(7.5, 4.6), layout="constrained")
-    ax.plot(grid, model, color="#2563eb", linewidth=1.8, label="model N·1000/(a+bN)")
-    ax.scatter(particles, measured, s=36, color="#111827", zorder=3, label="measured")
-    ax.axhline(asymptote, color="#dc2626", linestyle="--", linewidth=1.2,
-               label=f"ceiling ≈ {asymptote:,.0f} world-steps/s")
-    if knee > 0:
-        ax.axvline(knee, color="#059669", linestyle=":", linewidth=1.2,
-                   label=f"knee ≈ {knee:,.0f} particles")
-    ax.set_title("Single-GPU throughput scaling (model + asymptote)")
+    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 11})
+    fig, ax = plt.subplots(figsize=(6.8, 4.2), layout="constrained")
+    ax.plot(grid, model, color="#2563eb", linewidth=2.0, label="Fitted model")
+    ax.scatter(particles, measured, s=42, color="#111827", zorder=3, label="Measured")
+    if np.isfinite(asymptote):
+        ax.axhline(asymptote, color="#9ca3af", linestyle="--", linewidth=1.2)
+    if show_knee:
+        ax.axvline(knee, color="#059669", linestyle=":", linewidth=1.2)
+
+    annotation = f"ceiling: {asymptote:,.0f} world steps/s"
+    if show_knee:
+        annotation += f"\nknee: {knee:,.0f} particles"
+    else:
+        annotation += f"\nknee beyond plotted range ({knee:,.0f})"
+    ax.text(
+        0.03,
+        0.97,
+        annotation,
+        transform=ax.transAxes,
+        va="top",
+        ha="left",
+        fontsize=9.5,
+        bbox={"boxstyle": "round,pad=0.35", "facecolor": "white", "edgecolor": "#e5e7eb"},
+    )
+
+    ax.set_title("Single-GPU simulation throughput model")
     ax.set_xlabel("Number of particles")
-    ax.set_ylabel("World-steps / second")
-    ax.set_xlim(left=0)
-    ax.set_ylim(bottom=0)
+    ax.set_ylabel("World steps / second")
+    ax.set_xlim(float(np.min(particles)) * 0.92, x_max)
+    y_values = model
+    if np.isfinite(asymptote) and asymptote < np.max(model) * 1.35:
+        y_values = np.concatenate([model, np.array([asymptote])])
+    ax.set_ylim(*_padded_ylim(np.concatenate([measured, y_values]), pad=0.12))
     ax.grid(True, axis="y", color="#e5e7eb", linewidth=0.8)
-    ax.legend(frameon=False, fontsize=9)
+    ax.legend(frameon=False, loc="lower right")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, dpi=220)
     plt.close(fig)
@@ -508,6 +831,10 @@ def plot_speedup(rows: list[dict[str, Any]], output_path: Path, *, xlabel: str =
 
 # Sweep-level custom plots: name -> (function, output filename).
 SWEEP_PLOTS = {
+    "mujoco-backends": (plot_mujoco_backends, "throughput_mujoco_backends.png"),
+    "mujoco-backend-summary": (plot_mujoco_backend_summary, "mujoco_backend_summary.png"),
+    "mujoco-backend-speedup": (plot_mujoco_backend_speedup, "mujoco_backend_speedup.png"),
+    "mujoco-backend-resources": (plot_mujoco_backend_resources, "mujoco_backend_resources.png"),
     "throughput-model": (plot_throughput_model, "throughput_model.png"),
     "steptime-fit": (plot_steptime_fit, "steptime_fit.png"),
     "speedup": (plot_speedup, "speedup_efficiency.png"),

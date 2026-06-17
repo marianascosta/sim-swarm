@@ -59,6 +59,7 @@ class _ControllerActor:
         control: dict[str, Any],
         observation: dict[str, Any],
         state: dict[str, Any] | None = None,
+        post_state: dict[str, Any] | None = None,
     ) -> None:
         from pysimbay.diagnostics import build_step_snapshot, record_step_metrics
 
@@ -111,10 +112,14 @@ class _ControllerActor:
                     (self._min_bound, self._max_bound),
                     self._rng,
                 )
-                self._scatter(self._particles, self._weights, state)
                 self._last_resampled = True
             else:
                 self._last_resampled = False
+            self._scatter(
+                self._particles,
+                self._weights,
+                post_state if post_state is not None else state,
+            )
             resample_time_ms = elapsed_ms(phase_start)
             step_time_ms = elapsed_ms(started)
 

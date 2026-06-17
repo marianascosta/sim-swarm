@@ -240,7 +240,7 @@ def read_cpu_utilization_pct() -> float:
     first = _read_proc_stat_cpu()
     if first is None:
         return 0.0
-    time.sleep(0.05)
+    # time.sleep(0.05)
     second = _read_proc_stat_cpu()
     if second is None:
         return 0.0

@@ -61,6 +61,7 @@ class LocalFilter:
         logger.info("initialize workers=%d", len(self.workers))
         for worker in self.workers:
             worker.sync(state)
+            worker.sync_masses(state)
         self._gather_particles()
 
     def step(
@@ -81,18 +82,20 @@ class LocalFilter:
 
         logger.debug("step %d start", self._step_index)
         try:
-            # 1. propagate - sync ground-truth state into every sim, then advance
-            #    the particle parameters through the motion model.
+            # 1. sync - upload ground-truth state to every sim (no mass update —
+            #    done after propagate so predict uses the correct particle masses).
             phase_started = time.perf_counter()
             for worker in self.workers:
-                worker.sync(state)
+                worker.simulation.set_state(state)
             state_sync_time_ms = elapsed_ms(phase_started)
 
-            # 2. predict - advance particles, then roll each simulator forward to
-            #    its predicted observation.
+            # 2. propagate - advance particle parameters, then sync the sim body
+            #    masses to match the propagated particles before predicting.
             phase_started = time.perf_counter()
             for worker in self.workers:
                 worker.propagate(control)
+            for worker in self.workers:
+                worker.sync_masses(state)
             for worker in self.workers:
                 worker.predict(control)
             self._gather_particles()
@@ -216,5 +219,4 @@ class LocalFilter:
             else:
                 worker.particles = np.ascontiguousarray(self.particles[offset:next_offset], dtype=float)
                 worker.set_weights(self.weights[offset:next_offset])
-                worker.problem.sync(worker.particles, worker.simulation, state)
             offset = next_offset

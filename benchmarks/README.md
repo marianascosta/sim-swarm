@@ -23,6 +23,12 @@ This harness inverts that:
 ## Usage
 
 ```bash
+# full benchmark suite + every supported plot
+make -f makefile.bench bench
+
+# regenerate every supported plot from latest results without rerunning benchmarks
+make -f makefile.bench plots-only
+
 # single run
 python benchmarks/bench.py single --particles 1000 --steps 100
 
@@ -41,7 +47,7 @@ Run `python benchmarks/bench.py --help` for all flags.
 
 ### Canonical comparison experiments
 
-Three named experiments produce throughput comparison plots. Each fixes its
+Named experiments produce throughput comparison plots. Each fixes its
 physics/execution knobs (so it is reproducible) and auto-draws its plot from the
 persisted summary when it finishes. `--particles` / `--workers` override only the
 swept axis.
@@ -56,7 +62,10 @@ python benchmarks/bench.py warp-particles   # particles 1000,1200,1400,1600,1800
 # (3) Warp distributed — steps/s vs nodes, 1 curve, 500 particles, 0.25 GPU/worker
 python benchmarks/bench.py warp-nodes       # nodes 1,2,3  (needs Ray on :10001)
 
-# (4) Physical resource usage (RAM/VRAM/CPU-time/GPU-mem, absolute) vs workers,
+# (4) MuJoCo vs MuJoCo-Warp vs MuJoCo-Warp + Ray.io (PySimbay), 3 actors
+python benchmarks/bench.py mujoco-backends  # particles 200,400,600,800,1000
+
+# (5) Physical resource usage (RAM/VRAM/CPU-time/GPU-mem, absolute) vs workers,
 #     constant 200 particles, warp distributed
 python benchmarks/bench.py workers-resources   # workers 2,4,6,8
 ```
@@ -113,9 +122,14 @@ persisted sweep:
 
 ```bash
 python benchmarks/plots.py warp-vs-cpu benchmarks/results/<sweep>   # 2 curves by physics
-python benchmarks/plots.py particles   benchmarks/results/<sweep>   # 1 curve vs particles
+python benchmarks/plots.py particles   benchmarks/results/<sweep>   # filter steps/s vs particles
+python benchmarks/plots.py world-particles benchmarks/results/<sweep> # world steps/s vs particles
 python benchmarks/plots.py workers     benchmarks/results/<sweep>   # 1 curve vs workers
 python benchmarks/plots.py nodes       benchmarks/results/<sweep>   # 1 curve vs nodes (same data, relabelled)
+python benchmarks/plots.py mujoco-backends benchmarks/results/<sweep> # control-loop throughput
+python benchmarks/plots.py mujoco-backend-summary benchmarks/results/<sweep>   # throughput/latency/accuracy
+python benchmarks/plots.py mujoco-backend-speedup benchmarks/results/<sweep>   # speedup over MuJoCo
+python benchmarks/plots.py mujoco-backend-resources benchmarks/results/<sweep> # CPU/RAM/VRAM/GPU activity
 python benchmarks/plots.py resources   benchmarks/results/<sweep>   # RAM/VRAM/CPU/GPU-mem (absolute) + resources.csv
 ```
 
@@ -133,8 +147,17 @@ python benchmarks/plots.py steptime-fit     benchmarks/results/<warp-particles-s
 python benchmarks/plots.py speedup          benchmarks/results/<warp-nodes-sweep>
 ```
 
-`warp-particles` auto-emits `throughput-model` + `steptime-fit`; `warp-nodes`
-auto-emits `speedup`.
+`warp-particles` auto-emits `particles`, `world-particles`, `throughput-model`,
+and `steptime-fit`; `warp-nodes` auto-emits `speedup`.
+
+`mujoco-backends` auto-emits:
+
+- `throughput_mujoco_backends.png` — filter steps/s vs particles.
+- `mujoco_backend_summary.png` — steps/s, world-steps/s, latency, and final error.
+- `mujoco_backend_speedup.png` — MuJoCo-Warp and Ray.io/PySimbay speedup over
+  matched-particle MuJoCo runs.
+- `mujoco_backend_resources.png` — CPU work, host RAM, VRAM, and GPU utilisation
+  cost for each backend.
 
 `summary.jsonl` is also schema-compatible with the older demo plotter, so its
 resource/throughput charts come for free:
@@ -183,3 +206,22 @@ from dataclasses import replace
 base = BenchConfig(num_particles=1000)
 run_sweep("ess", [replace(base, resample_ess_ratio=r) for r in (0.25, 0.5, 0.75)])
 ```
+
+## Publication-readiness gaps
+
+The current plots are enough for an engineering benchmark report, but a scientific
+benchmark section still needs:
+
+- Repeated runs (`n >= 3`) with error bars or confidence intervals on every
+  headline throughput/speedup plot.
+- Weak scaling: fixed particles per Ray actor while actors/nodes increase.
+- Strong scaling at large particle counts (for example >=10k particles), not only
+  the current small fixed-500-particle distributed sweep.
+- True multi-node Ray placement across machines, with hardware/network
+  provenance captured per run.
+- Backend latency breakdowns for distributed runs: serialization, Ray RPC,
+  scatter/gather, state sync, physics, likelihood, and resampling.
+- Accuracy-vs-cost curves: error or posterior uncertainty vs particles, runtime,
+  and resource cost.
+- Resource efficiency plots: world-steps/s per CPU-second, per GiB VRAM, and per
+  watt if power telemetry is available.

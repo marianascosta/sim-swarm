@@ -502,7 +502,9 @@ def plot_estimation_cloud(
 
     if save_path:
         _save_figure(fig, save_path, title_name)
-    plt.show()
+        plt.close(fig)
+    else:
+        plt.show()
     return fig
 
 
@@ -801,7 +803,18 @@ def _execute_safe_retreat(robot, sweep_direction):
     execute_trajectory(robot, stitch_trajectories(retreat_traj, settle_traj))
 
 
-def sweep_until_contact(robot, particle_filter, start_pos, end_pos, target_quat, sweep_vel, safety_distance, visualize=False):
+def sweep_until_contact(
+    robot,
+    particle_filter,
+    start_pos,
+    end_pos,
+    target_quat,
+    sweep_vel,
+    safety_distance,
+    visualize=False,
+    object_half_size=0.125,
+    contact_position=None,
+):
     sweep_direction = (end_pos - start_pos) / np.linalg.norm(end_pos - start_pos)
     current_joints = _prepare_sweep(
         robot,
@@ -822,7 +835,8 @@ def sweep_until_contact(robot, particle_filter, start_pos, end_pos, target_quat,
 
     timed_out = False
     try:
-        particle_filter.state_update({"qpos": robot.get_joints_pos(), "qvel": robot.get_joints_vel()})
+        initial_state = {"qpos": robot.get_joints_pos(), "qvel": robot.get_joints_vel()}
+        particle_filter.initialize(initial_state)
         total_duration = len(sweep_traj) * robot.dt
         robot.move_trajectory_async(sweep_traj, robot.dt)
         start_time = time.perf_counter()
@@ -838,20 +852,31 @@ def sweep_until_contact(robot, particle_filter, start_pos, end_pos, target_quat,
             measurements = robot.get_torque_reads()
             contact = 1 if detect_contact(measurements) else 0
 
-            particle_filter.predict({"joints": planned_qpos, "gripper": 0.00})
             if step % 10 == 0 or contact == 1:
-                particle_filter.update({
-                    "torques": measurements,
-                    "contact": contact,
-                    "direction": sweep_direction,
-                    "arm_pos": robot.get_ee_pos(),
-                    "step_size": step_size,
-                })
-                particle_filter.resample({"qpos": robot.get_joints_pos(), "qvel": robot.get_joints_vel()})
+                arm_pos = robot.get_ee_pos()
+                contact_center = arm_pos + sweep_direction * safety_distance
+                if contact:
+                    if contact_position is not None:
+                        contact_center = np.asarray(contact_position, dtype=float)
+                    else:
+                        contact_center = arm_pos + sweep_direction * object_half_size
+                state = {"qpos": robot.get_joints_pos(), "qvel": robot.get_joints_vel()}
+                particle_filter.step(
+                    {"joints": planned_qpos, "gripper": 0.00},
+                    {
+                        "torques": measurements,
+                        "contact": contact,
+                        "direction": sweep_direction,
+                        "arm_pos": arm_pos,
+                        "position": contact_center,
+                        "step_size": step_size,
+                    },
+                    state,
+                )
                 if visualize and hasattr(robot, "viewer"):
                     visualize_particles(robot.viewer, particle_filter.particles, particle_filter.weights)
 
-            particle_filter.record_state()
+            particle_filter.record()
             if contact:
                 print(f"Object detected at step: {step}!")
                 robot.stop_arm()

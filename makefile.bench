@@ -1,0 +1,95 @@
+SHELL := /bin/bash
+.DEFAULT_GOAL := bench
+
+PY ?= .venv/bin/python
+RESULTS ?= benchmarks/results
+BENCHMARK_SCRIPT ?= benchmark.sh
+PLOTS := $(PY) benchmarks/plots.py
+
+MPLBACKEND ?= Agg
+MPLCONFIGDIR ?= /tmp/mpl
+export MPLBACKEND
+export MPLCONFIGDIR
+
+.PHONY: help bench quick plots-only plots-all
+
+help:
+	@echo "Benchmark targets:"
+	@echo "  make -f makefile.bench bench       Run full suite, then generate every plot"
+	@echo "  make -f makefile.bench quick       Run quick suite, then generate every plot"
+	@echo "  make -f makefile.bench plots-only  Generate every plot from latest results"
+	@echo ""
+	@echo "Variables:"
+	@echo "  PY=$(PY)"
+	@echo "  RESULTS=$(RESULTS)"
+	@echo "  MPLCONFIGDIR=$(MPLCONFIGDIR)"
+
+bench:
+	@mkdir -p "$(MPLCONFIGDIR)"
+	@MPLBACKEND="$(MPLBACKEND)" MPLCONFIGDIR="$(MPLCONFIGDIR)" bash "$(BENCHMARK_SCRIPT)"
+	@$(MAKE) -f makefile.bench plots-all
+
+quick:
+	@mkdir -p "$(MPLCONFIGDIR)"
+	@MPLBACKEND="$(MPLBACKEND)" MPLCONFIGDIR="$(MPLCONFIGDIR)" bash "$(BENCHMARK_SCRIPT)" --quick
+	@$(MAKE) -f makefile.bench plots-all
+
+plots-only: plots-all
+
+plots-all:
+	@mkdir -p "$(MPLCONFIGDIR)"
+	@set -u; \
+	RESULTS="$(RESULTS)"; \
+	PLOTS="$(PLOTS)"; \
+	failed=0; \
+	latest_sweep() { \
+		find "$$RESULTS" -maxdepth 1 -type d -name "*_$$1" -printf '%T@ %p\n' 2>/dev/null \
+			| sort -nr | awk 'NR == 1 { sub(/^[^ ]+ /, ""); print }'; \
+	}; \
+	render_sweep() { \
+		local sweep="$$1"; shift; \
+		local dir; dir="$$(latest_sweep "$$sweep")"; \
+		if [[ -z "$$dir" ]]; then \
+			printf 'skip sweep: %s (no results)\n' "$$sweep"; \
+			return; \
+		fi; \
+		printf 'plots: %s\n' "$$dir"; \
+		local plot; \
+		for plot in "$$@"; do \
+			if $$PLOTS "$$plot" "$$dir"; then \
+				printf '  ok %s\n' "$$plot"; \
+			else \
+				printf '  FAIL %s\n' "$$plot"; \
+				failed=1; \
+			fi; \
+		done; \
+	}; \
+	render_run_plots() { \
+		local sweep="$$1"; \
+		local dir; dir="$$(latest_sweep "$$sweep")"; \
+		[[ -n "$$dir" ]] || return; \
+		while IFS= read -r result; do \
+			grep -q '"status": "ok"' "$$result" || continue; \
+			local run_dir; run_dir="$$(dirname "$$result")"; \
+			printf 'run plots: %s\n' "$$run_dir"; \
+			local plot; \
+			for plot in resample-throughput estimation latency-spans; do \
+				if $$PLOTS "$$plot" "$$run_dir"; then \
+					printf '  ok %s\n' "$$plot"; \
+				else \
+					printf '  FAIL %s\n' "$$plot"; \
+					failed=1; \
+				fi; \
+			done; \
+		done < <(find "$$dir" -mindepth 2 -maxdepth 2 -name result.json | sort); \
+	}; \
+	render_sweep warp-vs-cpu warp-vs-cpu; \
+	render_sweep warp-particles particles world-particles throughput-model steptime-fit; \
+	render_sweep warp-nodes nodes speedup; \
+	render_sweep mujoco-backends mujoco-backends mujoco-backend-summary mujoco-backend-speedup mujoco-backend-resources; \
+	render_sweep workers-resources resources; \
+	render_sweep workers workers; \
+	for sweep in warp-vs-cpu warp-particles warp-nodes mujoco-backends workers-resources workers; do \
+		render_run_plots "$$sweep"; \
+	done; \
+	exit "$$failed"

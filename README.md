@@ -298,3 +298,27 @@ than standalone `pysimbay_backend` / `pysimbay_num_shards` samples.
 - Kubernetes GPU containers fail with: `failed to initialize NVML: Driver/library version mismatch`
     - check `nvidia-smi`
     - if that fails run `sudo apt install nvidia-utils-<version>-server`
+
+
+
+import mujoco
+import mujoco.viewer
+
+model = mujoco.MjModel.from_xml_path("model.xml")
+data = mujoco.MjData(model)
+
+# Option A: Track with a manual step loop counter
+step_count = 0
+
+with mujoco.viewer.launch_passive(model, data) as viewer:
+    while viewer.is_running():
+        mujoco.mj_step(model, data)
+        step_count += 1
+        
+        # Option B: Calculate step directly from the simulation time
+        current_step_calc = int(data.time / model.opt.timestep)
+        
+        # View the current step in your console
+        print(f"Current Step (Counter): {step_count} | Calculated Step: {current_step_calc}")
+        
+        viewer.sync()

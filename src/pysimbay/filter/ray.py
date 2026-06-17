@@ -158,9 +158,11 @@ class RayFilter:
         control: dict[str, Any],
         observation: dict[str, Any],
         state: dict[str, Any] | None = None,
+        *,
+        post_state: dict[str, Any] | None = None,
     ) -> None:
         self._ray.get(
-            self._controller.step.remote(control, observation, state)
+            self._controller.step.remote(control, observation, state, post_state)
         )
 
     def record(self) -> None:

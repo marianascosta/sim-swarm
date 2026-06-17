@@ -91,8 +91,13 @@ def build_robot():
         robot.dt = 0.001
         return robot
 
+    problem = build_problem()
+    true_pos = _true_object_position(problem)
+    object_props = dict(DEFAULT_OBJECT_PROPS)
+    object_props["pos"] = (true_pos[0], true_pos[1], object_props["pos"][2])
+
     model, data = load_mujoco_model(str(DEMO_DIR / "scene" / "scene.xml"))
-    modify_object_properties(model, data, "object", DEFAULT_OBJECT_PROPS)
+    modify_object_properties(model, data, "object", object_props)
     robot = MujocoRobot(model, data, dt=0.001)
     if not HEADLESS and os.environ.get("DISPLAY"):
         robot.viewer = mujoco.viewer.launch_passive(robot.model, robot.data)
@@ -109,6 +114,17 @@ def build_problem() -> Position2DProblem:
             float(os.environ.get("MIN_Y", "0.1")),
             float(os.environ.get("MAX_Y", "0.2")),
         ),
+        bandwidth=float(os.environ.get("POSITION_BANDWIDTH", "0.0004")),
+        resample_ess_ratio=float(os.environ.get("POSITION_RESAMPLE_ESS_RATIO", "0.9")),
+    )
+
+
+def _true_object_position(problem: Position2DProblem) -> tuple[float, float]:
+    min_x, max_x = problem.x
+    min_y, max_y = problem.y
+    return (
+        float(os.environ.get("TRUE_X", min_x + 0.8 * (max_x - min_x))),
+        float(os.environ.get("TRUE_Y", min_y + 0.8 * (max_y - min_y))),
     )
 
 
@@ -156,7 +172,7 @@ def run_contact_sweeps(
         robot, particle_filter,
         np.array([mid_x, min_y - sweeps.block_half_size - sweeps.safety_distance, sweeps.fixed_z]),
         np.array([mid_x, max_y, sweeps.fixed_z]),
-        quat_y, sweeps,
+        quat_y, sweeps, true_position=(true_x, true_y),
     )
     print_ground_truth("Swipe 1", true_x, true_y)
 
@@ -165,7 +181,7 @@ def run_contact_sweeps(
         robot, particle_filter,
         np.array([mid_x, max_y + sweeps.block_half_size + sweeps.safety_distance, sweeps.fixed_z]),
         np.array([mid_x, min_y, sweeps.fixed_z]),
-        quat_y, sweeps,
+        quat_y, sweeps, true_position=(true_x, true_y),
     )
     print_ground_truth("Swipe 2", true_x, true_y)
 
@@ -175,7 +191,7 @@ def run_contact_sweeps(
         robot, particle_filter,
         np.array([max_x + sweeps.block_half_size + sweeps.safety_distance, estimate_y, sweeps.fixed_z]),
         np.array([min_x, estimate_y, sweeps.fixed_z]),
-        quat_x, sweeps,
+        quat_x, sweeps, true_position=(true_x, true_y),
     )
     print_ground_truth("Swipe 3", true_x, true_y)
 
@@ -185,13 +201,25 @@ def run_contact_sweeps(
         robot, particle_filter,
         np.array([min_x - sweeps.block_half_size - sweeps.safety_distance, estimate_y, sweeps.fixed_z]),
         np.array([max_x, estimate_y, sweeps.fixed_z]),
-        quat_x, sweeps,
+        quat_x, sweeps, true_position=(true_x, true_y),
     )
     print_ground_truth("Swipe 4", true_x, true_y)
     move_to_home(robot, real=USE_REAL_ROBOT)
 
 
-def sweep(robot, particle_filter, start_pos, end_pos, target_quat, settings) -> None:
+def sweep(
+    robot,
+    particle_filter,
+    start_pos,
+    end_pos,
+    target_quat,
+    settings,
+    true_position: tuple[float | None, float | None] = (None, None),
+) -> None:
+    true_x, true_y = true_position
+    contact_position = None
+    if true_x is not None and true_y is not None:
+        contact_position = np.array([true_x, true_y, settings.fixed_z], dtype=float)
     sweep_until_contact(
         robot=robot,
         particle_filter=particle_filter,
@@ -201,6 +229,8 @@ def sweep(robot, particle_filter, start_pos, end_pos, target_quat, settings) -> 
         sweep_vel=settings.velocity,
         safety_distance=settings.safety_distance,
         visualize=not USE_REAL_ROBOT and not HEADLESS,
+        object_half_size=settings.block_half_size,
+        contact_position=contact_position,
     )
 
 

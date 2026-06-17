@@ -41,6 +41,14 @@ def run(
     particles = _initial_particles(problem, bounds, backend.particles, rng)
     weights = np.full(backend.particles, 1.0 / backend.particles, dtype=float)
 
+    print(
+        f"[PF] preparing backend: execution={execution} physics={backend.physics} "
+        f"particles={backend.particles} substeps={backend.substeps}",
+        flush=True,
+    )
+    if backend.physics == "warp":
+        print("[PF] waiting for Warp/CUDA module load and compilation...", flush=True)
+
     if execution == "distributed":
         pf = RayFilter(
             problem=problem,
@@ -57,6 +65,7 @@ def run(
         simulation = build_simulation(
             scene=scene, backend=backend, num_worlds=backend.particles,
         )
+        print("[PF] simulation backend constructed", flush=True)
         worker = Worker(
             particles=particles,
             weights=weights,
@@ -76,17 +85,23 @@ def run(
 
     try:
         initial = problem.initial_state(robot)
+        print("[PF] syncing particle simulation to control state...", flush=True)
         pf.initialize(initial)
+        print("[PF] ready", flush=True)
         pf.record()
         inference_loop_wall_times_ms: list[float] = []
         inference_loop_stage_times_ms: list[dict[str, float]] = []
 
         for step in steps:
             loop_start = time.perf_counter()
-            control = problem.extract_control(step)
+            control = problem.extract_control(step, robot)
+            pre_state = problem.extract_state(robot, step, initial)
+            pre_state = copy.deepcopy(pre_state) if pre_state is not None else None
+            problem.after_step(robot, step, control)
             observation = problem.extract_observation(robot, step)
-            state = copy.deepcopy(step.state) if step.state else initial
-            pf.step(control, observation, state)
+            post_state = problem.extract_state(robot, step, pre_state)
+            post_state = copy.deepcopy(post_state) if post_state is not None else None
+            pf.step(control, observation, pre_state, post_state=post_state)
             total_ms = (time.perf_counter() - loop_start) * 1000.0
             inference_loop_wall_times_ms.append(total_ms)
             pf.record()

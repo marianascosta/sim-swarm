@@ -147,9 +147,18 @@ class MujocoSimulation(Simulation):
             raise ValueError(f"expected {self._num_worlds} masses, got {masses.shape[0]}")
         for index, mass in enumerate(masses):
             body_id = self._object_body_ids[index]
-            if body_id != -1:
-                self._models[index].body_mass[body_id] = float(mass)
-                mujoco.mj_setConst(self._models[index], self._datas[index])
+            if body_id == -1:
+                continue
+            model = self._models[index]
+            data = self._datas[index]
+            saved_qpos = data.qpos.copy()
+            saved_qvel = data.qvel.copy()
+            saved_ctrl = data.ctrl.copy()
+            model.body_mass[body_id] = float(mass)
+            mujoco.mj_setConst(model, data)
+            data.qpos[: saved_qpos.size] = saved_qpos
+            data.qvel[: saved_qvel.size] = saved_qvel
+            data.ctrl[: saved_ctrl.size] = saved_ctrl
         self.forward()
 
     def read_torques(self) -> np.ndarray:

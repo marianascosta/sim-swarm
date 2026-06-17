@@ -39,10 +39,16 @@ class Worker:
         return int(self.particles.shape[0])
 
     def sync(self, state: dict[str, Any] | None = None) -> None:
+        """Push state into every sim. Does NOT update masses — call sync_masses for that."""
         logger.debug("sync n=%d state=%s", self.num_particles, state is not None)
         self._predicted = None
         if state is not None:
             self.simulation.set_state(state)
+
+    def sync_masses(self, state: dict[str, Any] | None = None) -> None:
+        """Update sim body masses from current particles. Skips state upload."""
+        logger.debug("sync_masses n=%d", self.num_particles)
+        self._predicted = None
         self.problem.sync(self.particles, self.simulation, state)
 
     def propagate(self, control: dict[str, Any]) -> np.ndarray:
@@ -96,6 +102,7 @@ class Worker:
         self.particles = np.ascontiguousarray(particles, dtype=float)
         self.set_weights(weights)
         self.sync(state)
+        self.sync_masses(state)
 
     def snapshot(self) -> dict[str, Any]:
         return {

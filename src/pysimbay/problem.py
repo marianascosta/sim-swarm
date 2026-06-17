@@ -34,7 +34,7 @@ class Problem(ABC):
     ) -> None:
         pass
 
-    def extract_control(self, step: Step) -> dict[str, Any]:
+    def extract_control(self, step: Step, robot: Any | None = None) -> dict[str, Any]:
         return dict(step.control)
 
     def extract_observation(
@@ -51,6 +51,24 @@ class Problem(ABC):
         if get_state is not None:
             return dict(get_state())
         return {}
+
+    def extract_state(
+        self,
+        robot: Any | None,
+        step: Step,
+        default: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        if step.state:
+            return dict(step.state)
+        return default
+
+    def after_step(
+        self,
+        robot: Any | None,
+        step: Step,
+        control: dict[str, Any] | None = None,
+    ) -> None:
+        pass
 
     def decode(
         self,

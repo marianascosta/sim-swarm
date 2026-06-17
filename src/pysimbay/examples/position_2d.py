@@ -13,11 +13,13 @@ class Position2DProblem(Problem):
         self,
         x: tuple[float, float],
         y: tuple[float, float],
-        bandwidth: float = 0.05,
+        bandwidth: float = 0.0004,
+        resample_ess_ratio: float = 0.9,
     ) -> None:
         self.x = x
         self.y = y
         self.bandwidth = bandwidth
+        self.resample_ess_ratio = float(resample_ess_ratio)
 
     def bounds(self) -> tuple[np.ndarray, np.ndarray]:
         return (
@@ -26,4 +28,7 @@ class Position2DProblem(Problem):
         )
 
     def likelihood(self) -> Likelihood:
-        return ProximityLikelihood(bandwidth=self.bandwidth)
+        return ProximityLikelihood(
+            bandwidth=self.bandwidth,
+            resample_ess_ratio=self.resample_ess_ratio,
+        )

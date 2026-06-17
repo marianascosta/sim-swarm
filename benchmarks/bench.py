@@ -363,7 +363,7 @@ def run_sweep(
             writer.writerow({k: row.get(k, "") for k in SUMMARY_CSV_COLUMNS})
 
     print(f"\nSweep complete: {sweep_dir}")
-    print(f"  config + result per run, plus summary.jsonl / summary.csv / sweep.json")
+    print("  config + result per run, plus summary.jsonl / summary.csv / sweep.json")
 
     plots = [plot] if isinstance(plot, str) else (plot or [])
     if plots and any(r.get("status") == "ok" for r in rows):
@@ -401,7 +401,8 @@ def main() -> None:
     parser.add_argument(
         "sweep",
         choices=["single", "particles", "workers",
-                 "warp-vs-cpu", "warp-particles", "warp-nodes", "workers-resources"],
+                 "warp-vs-cpu", "warp-particles", "warp-nodes",
+                 "mujoco-backends", "workers-resources"],
         help="which sweep to run (warp-* are the canonical comparison experiments)",
     )
     parser.add_argument("--particles", type=int, nargs="+", default=None,
@@ -452,7 +453,7 @@ def main() -> None:
         ]
         run_sweep("warp-vs-cpu", configs, plot="warp-vs-cpu")
     elif args.sweep == "warp-particles":
-        # Plot 2: steps/s vs particles, warp local.
+        # Plot 2: control-loop steps/s and world-steps/s vs particles, warp local.
         particles = args.particles or [1000, 1200, 1400, 1600, 1800, 2200, 2400, 2600, 3000]
         configs = [
             replace(base, execution="local", physics="warp", device="cuda",
@@ -460,7 +461,7 @@ def main() -> None:
             for p in particles
         ]
         run_sweep("warp-particles", configs,
-                  plot=["particles", "throughput-model", "steptime-fit"])
+                  plot=["particles", "world-particles", "throughput-model", "steptime-fit"])
     elif args.sweep == "warp-nodes":
         # Plot 3: steps/s vs nodes, warp distributed, 500 particles, 0.25 GPU/worker.
         # Each Ray worker stands in for one node, so the plot is labelled "nodes".
@@ -471,6 +472,30 @@ def main() -> None:
             for n in nodes
         ]
         run_sweep("warp-nodes", configs, plot=["nodes", "speedup"])
+    elif args.sweep == "mujoco-backends":
+        # Plot 4: steps/s vs particles, comparing MuJoCo CPU, local MuJoCo Warp,
+        # and distributed MuJoCo Warp with 3 Ray actors.
+        particles = args.particles or [200, 400, 600, 800, 1000]
+        configs = []
+        for p in particles:
+            configs.extend([
+                replace(base, execution="local", physics="cpu", device=None,
+                        num_particles=p, num_workers=1),
+                replace(base, execution="local", physics="warp", device="cuda",
+                        num_particles=p, num_workers=1),
+                replace(base, execution="distributed", physics="warp", device="cuda",
+                        num_particles=p, num_workers=3, gpus_per_worker=0.25),
+            ])
+        run_sweep(
+            "mujoco-backends",
+            configs,
+            plot=[
+                "mujoco-backends",
+                "mujoco-backend-summary",
+                "mujoco-backend-speedup",
+                "mujoco-backend-resources",
+            ],
+        )
     elif args.sweep == "workers-resources":
         # Physical resource usage (RAM, VRAM, CPU-time, GPU memory — absolute, not
         # %) at a constant 200 particles as the worker count scales.
