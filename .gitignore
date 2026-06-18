@@ -7,7 +7,7 @@ dist/
 .mypy_cache/
 .coverage
 .ruff_cache/
-
+docs
 # Environments
 .venv
 .env
