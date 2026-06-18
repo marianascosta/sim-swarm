@@ -61,6 +61,11 @@ class OptionalDependencyImportTest(unittest.TestCase):
             problem = cloudpickle.loads(dumped)
             assert problem._rng is None
             assert problem.prior == (0.8, 1.6)
+
+            import numpy as np
+            propagated = problem.propagate(np.array([[1.0], [1.2]]), {})
+            assert propagated.shape == (2, 1)
+            assert problem._rng is not None
             """
         )
         self._run_script(root, script)

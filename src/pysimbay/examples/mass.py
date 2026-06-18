@@ -16,8 +16,8 @@ class MassProblem(Problem):
     def __init__(
         self,
         prior: tuple[float, float],
-        sensor: str = "force_z",
-        sigma: float = 0.12,
+        sensor: str = "force_norm",
+        sigma: float = 0.03,
         torque_offset: float = 0.0,
         sensor_bias: float = 0.0,
         noise_std: float = 0.0,
@@ -62,6 +62,8 @@ class MassProblem(Problem):
         particles: np.ndarray,
         control: dict[str, Any],
     ) -> np.ndarray:
+        if self._rng is None:
+            self._rng = np.random.default_rng()
         noise = self._rng.normal(0.0, 0.001, size=particles.shape)
         return np.clip(particles + noise, self.prior[0], self.prior[1])
 
