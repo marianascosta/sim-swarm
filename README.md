@@ -34,17 +34,26 @@ print(result.estimate)
 
 ## Remote cluster execution
 
-Connect to an existing Ray cluster by pointing `ray_address` at the head node:
-
 ```python
-from pysimbay import Backend
+from pysimbay import Backend, Scene, Step, run
+from pysimbay.examples.mass import MassProblem
 
+# Point at a running Ray cluster head node (see cluster/ for deployment).
 backend = Backend(
-    particles=1000,
+    particles=10_000,
     execution="distributed",
     ray_address="ray://<HEAD_NODE_IP>:6379",
+    physics="warp",
 )
+
+# Everything else is the same as a local run.
+scene = Scene(model="scene.xml", dt=0.005)
+problem = MassProblem(prior=(0.05, 0.25), sensor="torque_y", sigma=0.08)
+steps = [Step(control={"joints": [...]})]
+
+result = run(problem=problem, steps=steps, backend=backend, scene=scene)
+print(result.estimate)
 ```
 
-See the `cluster/` directory for instructions on deploying a multi-node GPU
-cluster with Ray.io (Kuberay, Grafana dashboards, Tempo tracing).
+See `cluster/` for deploying a multi-node GPU cluster with Ray.io (Kuberay,
+Grafana dashboards, Tempo tracing).
