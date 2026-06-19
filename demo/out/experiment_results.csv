@@ -1,4 +1,0 @@
-name,estimated_mass,true_mass,abs_error,rel_error,duration_s,num_particles_total,num_workers,num_nodes,gpu_fraction_per_worker,resample_count,mass_drifted,peak_cpu_memory_mb,cpu_memory_limit_mb,cpu_memory_usage_pct,peak_gpu_memory_mb,gpu_memory_total_mb,gpu_memory_usage_pct,peak_gpu_utilization_pct,peak_disk_used_gb,disk_total_gb,disk_usage_pct
-vram_500p_w1,1.199724345571039,1.2,0.0002756544289610474,0.0002297120241342062,161.20704449999903,2000,1,1,1.0,4,False,0.0,0.0,0,0.0,0.0,0,0,0.0,0.0,0
-vram_500p_w2,1.200940703784835,1.2,0.0009407037848350175,0.000783919820695848,172.69404183299775,2000,2,1,0.5,4,False,0.0,0.0,0,0.0,0.0,0,0,0.0,0.0,0
-vram_500p_w5,1.2002797279419917,1.2,0.00027972794199171425,0.00023310661832642854,191.13494204200106,2000,4,1,0.25,3,False,0.0,0.0,0,0.0,0.0,0,0,0.0,0.0,0
