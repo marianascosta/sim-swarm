@@ -32,5 +32,19 @@ result = run(problem=problem, steps=steps, backend=backend, scene=scene)
 print(result.estimate)
 ```
 
-See the tutorial notebook at `docs/franka_estimation_tutorial/` for a complete
-walkthrough.
+## Remote cluster execution
+
+Connect to an existing Ray cluster by pointing `ray_address` at the head node:
+
+```python
+from pysimbay import Backend
+
+backend = Backend(
+    particles=1000,
+    execution="distributed",
+    ray_address="ray://<HEAD_NODE_IP>:6379",
+)
+```
+
+See the `cluster/` directory for instructions on deploying a multi-node GPU
+cluster with Ray.io (Kuberay, Grafana dashboards, Tempo tracing).
