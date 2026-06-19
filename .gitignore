@@ -29,3 +29,9 @@ benchmarks
 
 # Cluster config with real values
 cluster.env
+
+# Agent skills lockfile
+skills-lock.json
+
+# Benchmarks
+makefile.bench
