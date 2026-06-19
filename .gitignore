@@ -20,10 +20,12 @@ dist/
 *.tar
 
 # Runtime outputs
-demo/out/
+demo/
 saved_plots/
 benchmarks/results/*
 !benchmarks/results/.gitkeep
+benchmarks
+.docs
 
 # Cluster config with real values
 cluster.env
