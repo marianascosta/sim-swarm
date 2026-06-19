@@ -20,7 +20,7 @@ dist/
 *.tar
 
 # Runtime outputs
-demo/out/
+demo/
 saved_plots/
 benchmarks/results/*
 !benchmarks/results/.gitkeep
