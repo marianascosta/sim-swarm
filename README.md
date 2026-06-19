@@ -17,7 +17,13 @@ Omit extras as needed:
 
 - `distributed` — Ray backend for multi-worker execution. Omit for local GPU inference tasks.
 
-## Use
+## Tutorials
+
+- **Mass estimation** — [franka_estimation_tutorial.ipynb](https://github.com/marianascosta/pysimbay/blob/master/docs/franka_estimation_tutorial/franka_estimation_tutorial.ipynb)
+- **Position estimation** — [franka_position_estimation_tutorial.ipynb](https://github.com/marianascosta/pysimbay/blob/master/docs/franka_position_estimation_tutorial/franka_position_estimation_tutorial.ipynb)
+- **Remote cluster setup & run** — `notebooks/remote_run_tutorial/remote_run_tutorial.ipynb`
+
+## Local run
 
 ```python
 from pysimbay import Backend, Scene, Step, run
@@ -32,7 +38,7 @@ result = run(problem=problem, steps=steps, backend=backend, scene=scene)
 print(result.estimate)
 ```
 
-## Remote cluster execution
+## Remote run
 
 ```python
 from pysimbay import Backend, Scene, Step, run
@@ -46,7 +52,6 @@ backend = Backend(
     physics="warp",
 )
 
-# Everything else is the same as a local run.
 scene = Scene(model="scene.xml", dt=0.005)
 problem = MassProblem(prior=(0.05, 0.25), sensor="torque_y", sigma=0.08)
 steps = [Step(control={"joints": [...]})]
