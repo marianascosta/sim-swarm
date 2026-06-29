@@ -1,4 +1,4 @@
-# pysimbay
+# sim-swarm
 
 GPU-accelerated, parallel and distributed particle-filter runtime for inference using Mujoco simulations as the forward model.
 Provides simple configurable access to a remote GPU cluster to run the inference jobs. Uses the MujucoWarp simulation backedn and Ray.io 
